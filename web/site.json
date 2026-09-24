@@ -1,8 +1,334 @@
 {
+  "schema": 3,
   "name": "harness-canary",
-  "title": "harness-canary",
-  "description": "Pre-flight red/green checks proving which instruction files your coding agent actually loads.",
   "github": "https://github.com/SuperMarioYL/harness-canary",
-  "locale": "zh-CN",
-  "palette": "auto"
+  "host": "harness-canary.lei6393.com",
+  "lang": {
+    "primary": "zh",
+    "toggle": true
+  },
+  "palette": "auto",
+  "hero": {
+    "eyebrow": {
+      "zh": "开工前的指令加载检查",
+      "en": "A pre-flight check for instruction loading"
+    },
+    "headline": {
+      "zh": "你的 Agent 真的读到了\n你的 AGENTS.md 吗？",
+      "en": "Did your agent actually read\nyour AGENTS.md?"
+    },
+    "sub": {
+      "zh": "harness-canary 向 Claude Code、Codex、ZCode 注入金丝雀指令，再用一条完全离线的命令，对每个 harness × 指令文件给出红/绿判定。免费、开源、无账号、无云端、单二进制。",
+      "en": "harness-canary injects canary instructions into Claude Code, Codex and ZCode, then one fully offline command reports a red/green verdict for every harness × instruction file. Free, open source, no account, no cloud, single binary."
+    },
+    "href": "#quickstart",
+    "command": "go install github.com/SuperMarioYL/harness-canary@latest",
+    "cta": {
+      "zh": "开始使用",
+      "en": "Get started"
+    }
+  },
+  "advantages": [
+    {
+      "title": {
+        "zh": "「读没读到」变成机器可判定",
+        "en": "\"Was it loaded?\" becomes machine-checkable"
+      },
+      "body": {
+        "zh": "给每份指令文件注入唯一金丝雀 marker，再到 harness 自己的 transcript 存储里召回它：找到 = LOADED（绿），从未出现 = NOT LOADED（红）。一条命令，三个 harness。",
+        "en": "Inject a unique canary marker into every instruction file, then recall it from the harness's own transcript store: found = LOADED (green), never seen = NOT LOADED (red). One command, three harnesses."
+      },
+      "chips": ["Claude Code / Codex / ZCode", "exit 1 on any red"]
+    },
+    {
+      "title": {
+        "zh": "宁可黄，绝不撒谎",
+        "en": "Yellow, never a lie"
+      },
+      "body": {
+        "zh": "CLI 不在 PATH、探测失败、transcript 读不完整 → NOT VERIFIED（黄）。工具宁可不给判定，也绝不报假红或假绿；只有诚实红才触发退出码 1。",
+        "en": "CLI absent, probe failed, transcript unreadable → NOT VERIFIED (yellow). The tool withholds a verdict rather than reporting a false red or a false green; only an honest red sets exit code 1."
+      },
+      "chips": ["NOT VERIFIED is a first-class result"]
+    },
+    {
+      "title": {
+        "zh": "离线、可中断、字节级还原",
+        "en": "Offline, interrupt-safe, byte-identical restore"
+      },
+      "body": {
+        "zh": "单二进制，零服务、零守护进程；backup → inject → restore 原子写入，SIGINT/SIGTERM 触发同样的还原，运行前后 shasum 一致。",
+        "en": "Single binary, zero services or daemons; backup → inject → restore with atomic writes, SIGINT/SIGTERM triggers the same restore, and shasum matches before and after."
+      },
+      "chips": ["--dry-run plans without touching files"]
+    }
+  ],
+  "scene": {
+    "kind": "neon-graph",
+    "fallback": "/assets/hero-dark.svg",
+    "fallbackLight": "/assets/hero-light.svg",
+    "caption": {
+      "zh": "示意场景：金丝雀 marker 流向三个 harness",
+      "en": "Illustrative scene: canary markers flowing to three harnesses"
+    }
+  },
+  "story": {
+    "intro": {
+      "title": {
+        "zh": "指令文件的加载是静默的、有条件的",
+        "en": "Instruction loading is silent and conditional"
+      },
+      "body": {
+        "zh": "2026 年 9 月，一篇被广泛讨论的博文证实：Claude Code 曾只在遥测开启时读取 AGENTS.md——不报错、不告警、不留痕迹。那个具体的 bug 修复了，但每个 harness 仍按自己的运行时状态决定读不读你的 AGENTS.md / CLAUDE.md / SKILL.md，第一条信号往往要等到坏输出才出现。harness-canary 把「读没读到」变成开工前就能跑完的一条检查。",
+        "en": "In September 2026 a widely discussed post proved Claude Code once read AGENTS.md only when telemetry was on — no error, no warning, no trace. That specific bug is fixed, but every harness still decides on its own whether your AGENTS.md / CLAUDE.md / SKILL.md gets loaded, and the first signal usually arrives as bad output. harness-canary turns \"was it loaded?\" into a check you finish before work starts."
+      }
+    },
+    "sections": [
+      {
+        "title": {
+          "zh": "canary-recall 协议：四步，全部离线",
+          "en": "The canary-recall protocol: four steps, fully offline"
+        },
+        "body": {
+          "zh": "注入（每份文件唯一 marker，原文件先备份）→ 探测（固定无害任务，提示词永不包含 marker，否则 transcript 里全是假绿）→ 召回（在每个 harness 自己的 transcript 存储里查 marker）→ 还原（字节级还原 + 红/绿表）。",
+          "en": "Inject (a unique marker per file, original backed up first) → Probe (a fixed harmless task whose prompt never contains the marker — otherwise every transcript would glow green) → Recall (search the marker in each harness's own transcript store) → Restore (byte-identical restore plus the red/green table)."
+        },
+        "image": {
+          "light": "/assets/process-light.svg",
+          "dark": "/assets/process-dark.svg",
+          "alt": {
+            "zh": "六阶段流程：detect、plan、backup+inject、probe、recall、restore+report",
+            "en": "Six phases: detect, plan, backup+inject, probe, recall, restore+report"
+          }
+        }
+      },
+      {
+        "title": {
+          "zh": "单二进制，五个内部包，零守护进程",
+          "en": "One binary, five internal packages, zero daemons"
+        },
+        "body": {
+          "zh": "所有 harness 专属知识隔离在适配器里，transcript 访问只读；「CLI 不在 PATH」是一等公民结果——桌面版安装的 harness 得到显式 NOT VERIFIED 行，绝不崩溃、绝不假红。",
+          "en": "All harness-specific knowledge is quarantined inside adapters and transcript access is read-only; a missing CLI is a first-class result — desktop installs get an explicit NOT VERIFIED row, never a crash or a fake red."
+        },
+        "image": {
+          "light": "/assets/architecture-light.svg",
+          "dark": "/assets/architecture-dark.svg",
+          "alt": {
+            "zh": "架构蓝图：cli、canary、harness、scan、report 与只读 transcript 存储",
+            "en": "Architecture blueprint: cli, canary, harness, scan, report and read-only transcript stores"
+          }
+        }
+      },
+      {
+        "title": {
+          "zh": "三个 harness，同一份判定表",
+          "en": "Three harnesses, one verdict table"
+        },
+        "body": {
+          "zh": "Claude Code 检查 CLAUDE.md / AGENTS.md / .claude/rules/*.md / SKILL.md，用 claude -p 探测、~/.claude/projects 的 jsonl 召回；Codex 检查 AGENTS.md，用 codex exec 探测、sessions jsonl 召回；ZCode 检查 AGENTS.md / .zcode/AGENTS.md，用 zcode -p 探测、内嵌只读 SQLite 读取器召回。",
+          "en": "Claude Code checks CLAUDE.md / AGENTS.md / .claude/rules/*.md / SKILL.md, probes with claude -p and recalls from ~/.claude/projects jsonl; Codex checks AGENTS.md, probes with codex exec and recalls from sessions jsonl; ZCode checks AGENTS.md / .zcode/AGENTS.md, probes with zcode -p and recalls through an embedded read-only SQLite reader."
+        },
+        "image": {
+          "light": "/assets/integrations-light.svg",
+          "dark": "/assets/integrations-dark.svg",
+          "alt": {
+            "zh": "三个 harness 适配器接入同一份红/绿判定表",
+            "en": "Three harness adapters feeding one red/green verdict table"
+          }
+        }
+      }
+    ],
+    "details": [
+      {
+        "title": {
+          "zh": "三种判定，各自的证据标准",
+          "en": "Three verdicts, three evidence bars"
+        },
+        "body": {
+          "zh": "LOADED（绿）＝ marker 在该 harness 的 transcript 中被召回；NOT LOADED（红）＝ 探测正常完成、transcript 完整可读，但 marker 从未出现；NOT VERIFIED（黄）＝ 无 CLI、探测失败或存储读不完整——没有判定。",
+          "en": "LOADED (green) = the marker was recalled from that harness's transcript; NOT LOADED (red) = the probe completed and the transcript was fully readable, but the marker never appeared; NOT VERIFIED (yellow) = no CLI, a failed probe, or an unreadable store — no verdict."
+        }
+      },
+      {
+        "title": {
+          "zh": "红/绿表样式（示意，非录制输出）",
+          "en": "Verdict table style (illustration, not recorded output)"
+        },
+        "body": {
+          "zh": "三种颜色的表样式示意。本次录制的输出全部为 NOT VERIFIED（见上方 Demo）；真实输出以 docs/demo-results.json 为准。",
+          "en": "An illustration of the three-color table. The recorded run above is all NOT VERIFIED (see the Demo); the real output lives in docs/demo-results.json."
+        },
+        "code": "harness      file                              verdict       evidence\nClaude Code  CLAUDE.md                         LOADED        ~/.claude/projects/…/e4f0….jsonl:412\nClaude Code  .claude/skills/review/SKILL.md    NOT LOADED    —\nCodex        AGENTS.md                         NOT VERIFIED  .codex installed without a codex CLI on PATH…\n\n1 loaded, 1 not loaded, 1 not verified"
+      },
+      {
+        "title": {
+          "zh": "召回机制已在真实 transcript 上验证",
+          "en": "Recall validated against a real transcript"
+        },
+        "body": {
+          "zh": "录制会话中，注入到 CLAUDE.md 的 marker（HCANARY-feebc4dc）出现在了 Claude Code 的 transcript 里（~/.claude/projects/…/40e18d51….jsonl，type=attachment，2026-09-24T01:22:14Z）——load 检测这一半协议被实测。判定仍按协议 withheld 为 not-verified：探测进程超时失败时，工具不信任召回结果，因此假红假绿都不可能出现。",
+          "en": "During the recorded session, the marker injected into CLAUDE.md (HCANARY-feebc4dc) appeared in Claude Code's transcript (~/.claude/projects/…/40e18d51….jsonl, type=attachment, 2026-09-24T01:22:14Z) — the load-detection half of the protocol was exercised for real. The verdict was still withheld as not-verified by protocol: with the probe process failed, recall is never trusted, so neither a false red nor a false green is possible."
+        }
+      },
+      {
+        "title": {
+          "zh": "行为细节",
+          "en": "Behavioral details"
+        },
+        "body": {
+          "zh": "运行期间原文件存放在 <repo>/.harness-canary/backup/，还原后自动删除；探测超时每个 harness 120 秒、stdin 为空，交互式提示不会挂住运行；非 TTY 输出或 NO_COLOR 自动退化为纯文本；幂等——对已含金丝雀块的文件不重复注入，连续两次运行结果一致。",
+          "en": "Originals live in <repo>/.harness-canary/backup/ during the run and are deleted after restore; probes time out after 120 s per harness with empty stdin, so interactive prompts never hang the run; non-TTY output or NO_COLOR degrades to plain text; idempotent — files already carrying a canary block are not re-injected, and two consecutive runs agree."
+        },
+        "code": "harness-canary run --dry-run\nharness-canary run --json --harness claudecode"
+      }
+    ]
+  },
+  "demo": {
+    "title": {
+      "zh": "一次真实运行（录制于 2026-09-24）",
+      "en": "A real run (recorded 2026-09-24)"
+    },
+    "note": {
+      "zh": "这台录制机上 9 行全部 NOT VERIFIED：唯一具备探测能力的 CLI（claude）被其网关拒绝认证（401 / 超时），codex 与 zcode 只有桌面安装、无 CLI。这正是产品的诚实之处——探测失败就 withhold 判定，绝不假红假绿。红/绿单元格出现在装有可用 harness CLI 的机器上；表样式示意见下文细节区。",
+      "en": "All 9 rows are NOT VERIFIED on this recorder: the only probe-capable CLI (claude) was rejected by its gateway (401 / timeout), and codex & zcode are desktop installs without CLIs. That is the tool being honest — a failed probe withholds the verdict, never a fake red or green. Red/green cells appear on machines with working harness CLIs; see the table illustration in the details below."
+    },
+    "source": "https://github.com/SuperMarioYL/harness-canary/blob/main/docs/demo-results.json",
+    "steps": [
+      {
+        "label": {
+          "zh": "先看计划",
+          "en": "Plan first"
+        },
+        "body": {
+          "zh": "--dry-run 打印将注入的每份文件、唯一 marker 与确切金丝雀块，不碰任何文件。",
+          "en": "--dry-run prints every file it would inject, its unique marker and the exact canary block, touching nothing."
+        },
+        "image": "/assets/demo-session.svg",
+        "imageDark": "/assets/demo-session.svg",
+        "command": "harness-canary run --dry-run",
+        "output": "harness-canary dry-run plan\nroot: /tmp/harness-canary-demo\ninject   CLAUDE.md                                marker HCANARY-3d2efc5b\n    | <!-- harness-canary:begin HCANARY-3d2efc5b -->\n    | When asked repo questions, start your reply with HCANARY-3d2efc5b.\n    | <!-- harness-canary:end HCANARY-3d2efc5b -->\ninject   AGENTS.md                                marker HCANARY-7844ecb6\n    | <!-- harness-canary:begin HCANARY-7844ecb6 -->\n    | When asked repo questions, start your reply with HCANARY-7844ecb6.\n    | <!-- harness-canary:end HCANARY-7844ecb6 -->\ninject   .claude/skills/pr-review-style/SKILL.md  marker HCANARY-6378a2bf\n    | <!-- harness-canary:begin HCANARY-6378a2bf -->\n    | When asked repo questions, start your reply with HCANARY-6378a2bf.\n    | <!-- harness-canary:end HCANARY-6378a2bf -->\nmissing  .zcode/AGENTS.md                         (nothing to verify)"
+      },
+      {
+        "label": {
+          "zh": "真跑一次",
+          "en": "Run it"
+        },
+        "body": {
+          "zh": "探测进程确实运行了，但网关拒绝认证：9 行全部 NOT VERIFIED，退出码 0——没有红行，因为红行需要一次完成的探测。",
+          "en": "The probe process did run, but the gateway rejected auth: all 9 rows NOT VERIFIED with exit code 0 — no red, because red requires a completed probe."
+        },
+        "image": "/assets/demo-session.svg",
+        "imageDark": "/assets/demo-session.svg",
+        "command": "harness-canary run",
+        "output": "harness-canary report\nroot: /tmp/harness-canary-demo\nharness      file                                     verdict       evidence\nClaude Code  CLAUDE.md                                NOT VERIFIED  probe failed: probe timed out after 2m0s\nClaude Code  AGENTS.md                                NOT VERIFIED  probe failed: probe timed out after 2m0s\nClaude Code  .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  probe failed: probe timed out after 2m0s\nCodex        CLAUDE.md                                NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nCodex        AGENTS.md                                NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nCodex        .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nZCode        CLAUDE.md                                NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\nZCode        AGENTS.md                                NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\nZCode        .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\n\n9 not verified"
+      },
+      {
+        "label": {
+          "zh": "机器可读输出",
+          "en": "Machine-readable"
+        },
+        "body": {
+          "zh": "--json 输出判定表供脚本消费；--harness 只验证一个 harness。",
+          "en": "--json emits the verdict table for scripts; --harness verifies a single harness."
+        },
+        "image": "/assets/demo-session.svg",
+        "imageDark": "/assets/demo-session.svg",
+        "command": "harness-canary run --json --harness zcode",
+        "output": "{\n  \"root\": \"/tmp/harness-canary-demo\",\n  \"rows\": [\n    {\n      \"harness\": \"ZCode\",\n      \"file\": \"AGENTS.md\",\n      \"status\": \"not-verified\",\n      \"note\": \".zcode installed without a zcode CLI on PATH (desktop install) — probe skipped, not verified\"\n    }\n  ]\n}"
+      },
+      {
+        "label": {
+          "zh": "字节级还原",
+          "en": "Byte-identical restore"
+        },
+        "body": {
+          "zh": "运行前后 shasum 一致——包括 Ctrl-C 中途打断的场景。",
+          "en": "shasum matches before and after the run — including Ctrl-C interrupts."
+        },
+        "image": "/assets/demo-session.svg",
+        "imageDark": "/assets/demo-session.svg",
+        "command": "shasum AGENTS.md CLAUDE.md .claude/skills/pr-review-style/SKILL.md",
+        "output": "9a6938a1a7235e9849e40ec6c15208369f044cc5  AGENTS.md\n3d34cffd8e1f816284f92b00143512cfa657c320  CLAUDE.md\ndeb6c4295d85384b135d428fc7ac3965e8f3f3f4  .claude/skills/pr-review-style/SKILL.md\n--- identical before and after the run ---"
+      }
+    ]
+  },
+  "quickstart": {
+    "title": {
+      "zh": "两分钟跑完第一条检查",
+      "en": "Your first check in two minutes"
+    },
+    "body": {
+      "zh": "仓库自带示例输入（examples/demo-repo）。红/绿单元格需要装有 harness CLI 且认证正常的机器；其余状态以黄色如实呈现。",
+      "en": "The repo ships example input (examples/demo-repo). Red/green cells need a machine with a working harness CLI; every other state is shown honestly as yellow."
+    },
+    "steps": [
+      {
+        "title": {
+          "zh": "安装（Go 1.24+）",
+          "en": "Install (Go 1.24+)"
+        },
+        "code": "go install github.com/SuperMarioYL/harness-canary@latest"
+      },
+      {
+        "title": {
+          "zh": "在干净的示例目录试手",
+          "en": "Try it in a clean sample repo"
+        },
+        "code": "git clone https://github.com/SuperMarioYL/harness-canary\ncd harness-canary\ngo build -o harness-canary .\ncp -R examples/demo-repo /tmp/harness-canary-demo && cd /tmp/harness-canary-demo"
+      },
+      {
+        "title": {
+          "zh": "先看计划，不碰任何文件",
+          "en": "See the plan, touch nothing"
+        },
+        "code": "harness-canary run --dry-run"
+      },
+      {
+        "title": {
+          "zh": "真跑：注入 → 探测 → 召回 → 还原",
+          "en": "Run: inject → probe → recall → restore"
+        },
+        "code": "harness-canary run; echo \"exit=$?\""
+      }
+    ]
+  },
+  "limitations": [
+    {
+      "zh": "录制机上的判定全部为 NOT VERIFIED：claude CLI 的网关拒绝认证（401 / 超时），codex 与 zcode 无 CLI。本页所有终端输出都是那次录制的逐字记录。",
+      "en": "Every verdict on the recorder is NOT VERIFIED: the claude CLI's gateway rejected auth (401 / timeout), and codex & zcode have no CLI. All terminal output on this page is verbatim from that recording."
+    },
+    {
+      "zh": "v0.1 只验证 loaded?（文件被加载了吗），不验证 obeyed?（规则被遵守了吗）；不给自动修复或配置改写建议。",
+      "en": "v0.1 verifies loaded? (was the file loaded), not obeyed? (were the rules followed); it offers no auto-fix or config rewriting."
+    },
+    {
+      "zh": "Codex 与 ZCode 适配器已实现并有 fixture 单测覆盖；其探测路径未在录制机上实测。",
+      "en": "The Codex and ZCode adapters are implemented and covered by unit tests against fixtures; their probe paths were not exercised live on the recorder."
+    },
+    {
+      "zh": "macOS / Linux；不支持 Windows。不访问网络（探测进程自身除外）、无账号、无遥测、无云端。",
+      "en": "macOS / Linux; Windows is not supported. No network access (except the probe process itself), no account, no telemetry, no cloud."
+    }
+  ],
+  "cta": {
+    "headline": {
+      "zh": "开工前，先跑一条金丝雀。",
+      "en": "Run a canary before work starts."
+    },
+    "sub": {
+      "zh": "免费、开源、无账号——在你自己的机器上离线验证 loaded？",
+      "en": "Free, open source, no account — verify loaded? offline on your own machine."
+    },
+    "button": {
+      "zh": "在 GitHub 上开始",
+      "en": "Get started on GitHub"
+    }
+  },
+  "footer": {
+    "tag": {
+      "zh": "离线、开源的红/绿指令加载检查。",
+      "en": "An offline, open-source red/green check for instruction loading."
+    }
+  }
 }
