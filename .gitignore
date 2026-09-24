@@ -1,0 +1,33 @@
+# build output
+/harness-canary
+/dist/
+
+# dependencies (vendored copies only; modules live in the module cache)
+/vendor/
+
+# test and coverage artifacts
+*.test
+*.out
+coverage.txt
+
+# editor and OS cruft
+.DS_Store
+.idea/
+.vscode/
+
+# local scratch and control files
+.builder_*
+.build_metadata*
+.stage_*
+.spawn.*
+_build_ctx.json
+*_BLOCKED.md
+DRIFT*
+BUILD_SETUP_NEXT_STEPS.md
+
+# repo-root control files only — examples/demo-repo ships its own CLAUDE.md and .claude/
+/.claude/
+/CLAUDE.md
+/.harness-canary/
+bin/
+
