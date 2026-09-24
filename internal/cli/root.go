@@ -163,15 +163,16 @@ func verifyAll(root string, adapters []harness.Adapter, session *canary.Session,
 			}); probeErr != nil {
 				note = clipNote("probe failed: " + probeErr.Error())
 			} else {
-				recall, err := a.ParseTranscript(markers, startedAt)
+				rec, err := a.ParseTranscript(markers, startedAt)
 				switch {
 				case err != nil:
 					note = clipNote("transcript scan failed: " + err.Error())
-				case !recall.Complete:
-					note = clipNote("transcript store incomplete: " + strings.Join(recall.Notes, "; "))
+				case !rec.Complete:
+					note = clipNote("transcript store incomplete: " + strings.Join(rec.Notes, "; "))
 				default:
 					verified = true
 					note = ""
+					recall = rec
 				}
 			}
 		}
