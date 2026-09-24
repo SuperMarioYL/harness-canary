@@ -1,0 +1,283 @@
+package harness
+
+import (
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/SuperMarioYL/harness-canary/internal/canary"
+	"github.com/SuperMarioYL/harness-canary/internal/report"
+	"github.com/SuperMarioYL/harness-canary/internal/scan"
+)
+
+// fakeAdapter implements Adapter for interface tests.
+type fakeAdapter struct {
+	name  string
+	paths []string
+}
+
+func (f *fakeAdapter) Name() string  { return f.name }
+func (f *fakeAdapter) Title() string { return strings.ToUpper(f.name) }
+func (f *fakeAdapter) Detect() Install {
+	return Install{State: NotInstalled, Detail: "fake"}
+}
+func (f *fakeAdapter) ConfigPaths() []string { return f.paths }
+func (f *fakeAdapter) RunProbe(ProbeTask) (ProbeResult, error) {
+	return ProbeResult{}, nil
+}
+func (f *fakeAdapter) ParseTranscript([]string, time.Time) (Recall, error) {
+	return Recall{Complete: true}, nil
+}
+
+func writeExecutable(t *testing.T, path, content string) {
+	t.Helper()
+	if err := os.WriteFile(path, []byte(content), 0o755); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// withFakeHome points userHomeDir at a temp dir for the test's lifetime.
+func withFakeHome(t *testing.T) string {
+	t.Helper()
+	home := t.TempDir()
+	orig := userHomeDir
+	userHomeDir = func() (string, error) { return home, nil }
+	t.Cleanup(func() { userHomeDir = orig })
+	return home
+}
+
+func TestCandidatesExpandsGlobsAndDedups(t *testing.T) {
+	root := t.TempDir()
+	write := func(rel string) {
+		p := filepath.Join(root, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o755); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte("rules\n"), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write("AGENTS.md")
+	write(".zcode/AGENTS.md")
+	write(".zcode/skills/alpha/SKILL.md")
+	write(".zcode/skills/beta/SKILL.md")
+
+	got := Candidates(root, []Adapter{
+		&fakeAdapter{name: "a", paths: []string{"AGENTS.md"}},
+		&fakeAdapter{name: "b", paths: []string{
+			"AGENTS.md",
+			".zcode/AGENTS.md",
+			".zcode/skills/*/SKILL.md",
+			"CLAUDE.md",          // literal missing file is kept for the dry-run plan
+			"missing/*/SKILL.md", // glob with no match is dropped
+		}},
+	})
+	want := []string{
+		"AGENTS.md",
+		".zcode/AGENTS.md",
+		".zcode/skills/alpha/SKILL.md",
+		".zcode/skills/beta/SKILL.md",
+		"CLAUDE.md",
+	}
+	if len(got) != len(want) {
+		t.Fatalf("got %v, want %v", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Errorf("candidates[%d] = %q, want %q", i, got[i], want[i])
+		}
+	}
+}
+
+func TestEvaluateVerdicts(t *testing.T) {
+	root := t.TempDir()
+	a := filepath.Join(root, "AGENTS.md")
+	b := filepath.Join(root, "CLAUDE.md")
+	m1, m2 := "HCANARY-11112222", "HCANARY-33334444"
+	records := []canary.Record{
+		{Path: a, MarkerID: m1},
+		{Path: b, MarkerID: m2},
+		{Path: filepath.Join(root, "missing.md"), MarkerID: ""}, // skipped
+	}
+	recall := Recall{
+		Complete: true,
+		Evidence: []scan.Evidence{{Marker: m1, Ref: "/t/rollout.jsonl:9"}},
+	}
+
+	rows := Evaluate(root, "Codex", true, "", records, recall)
+	if len(rows) != 2 {
+		t.Fatalf("got %d rows, want 2 (missing record skipped): %+v", len(rows), rows)
+	}
+	if rows[0].Status != report.StatusLoaded || rows[0].Evidence != "/t/rollout.jsonl:9" {
+		t.Errorf("row 0 = %+v, want loaded with evidence", rows[0])
+	}
+	if rows[0].File != "AGENTS.md" || rows[0].Harness != "Codex" {
+		t.Errorf("row 0 identity wrong: %+v", rows[0])
+	}
+	if rows[1].Status != report.StatusNotLoaded || rows[1].Evidence != "" {
+		t.Errorf("row 1 = %+v, want not loaded", rows[1])
+	}
+
+	unverified := Evaluate(root, "Codex", false, "codex CLI not on PATH", records, recall)
+	for _, row := range unverified {
+		if row.Status != report.StatusNotVerified || row.Note != "codex CLI not on PATH" {
+			t.Errorf("unverified row = %+v, want not-verified with note", row)
+		}
+	}
+}
+
+func TestDetectInstallStates(t *testing.T) {
+	home := withFakeHome(t)
+	emptyBin := t.TempDir() // nothing on PATH
+	t.Setenv("PATH", emptyBin)
+
+	// Not installed: no CLI, no home marker.
+	if got := detectInstall("codex", ".codex"); got.State != NotInstalled {
+		t.Errorf("empty machine: got %+v, want NotInstalled", got)
+	}
+
+	// Desktop install: home marker exists, CLI absent.
+	if err := os.MkdirAll(filepath.Join(home, ".codex"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	got := detectInstall("codex", ".codex")
+	if got.State != CLIMissing || got.Probeable() {
+		t.Errorf("desktop install: got %+v, want CLIMissing", got)
+	}
+	if !strings.Contains(got.Detail, "desktop install") {
+		t.Errorf("desktop install detail should explain itself: %q", got.Detail)
+	}
+
+	// CLI on PATH wins.
+	binDir := t.TempDir()
+	writeExecutable(t, filepath.Join(binDir, "codex"), "#!/bin/sh\ntrue\n")
+	t.Setenv("PATH", binDir)
+	got = detectInstall("codex", ".codex")
+	if got.State != CLIReady || got.CLIBin == "" || !got.Probeable() {
+		t.Errorf("cli install: got %+v, want CLIReady", got)
+	}
+}
+
+func TestAllAdaptersSortedByName(t *testing.T) {
+	n := len(adapterCtors)
+	t.Cleanup(func() { adapterCtors = adapterCtors[:n] })
+	Register(func(string) Adapter { return &fakeAdapter{name: "aaa"} })
+
+	var names []string
+	for _, a := range All(t.TempDir()) {
+		names = append(names, a.Name())
+	}
+	want := []string{"aaa", "claudecode", "codex", "zcode"}
+	if len(names) != len(want) {
+		t.Fatalf("All() = %v, want %v", names, want)
+	}
+	for i := range want {
+		if names[i] != want[i] {
+			t.Errorf("All()[%d] = %q, want %q", i, names[i], want[i])
+		}
+	}
+}
+
+func TestRecentJSONLFiles(t *testing.T) {
+	root := t.TempDir()
+	newer := filepath.Join(root, "rollout-new.jsonl")
+	older := filepath.Join(root, "rollout-old.jsonl")
+	os.WriteFile(newer, []byte("x\n"), 0o644)
+	os.WriteFile(older, []byte("y\n"), 0o644)
+	old := time.Now().Add(-2 * time.Hour)
+	if err := os.Chtimes(older, old, old); err != nil {
+		t.Fatal(err)
+	}
+	jsonl := func(d fs.DirEntry) bool { return strings.HasSuffix(d.Name(), ".jsonl") }
+
+	// since filters old files.
+	files, notes, ok := recentJSONLFiles(root, time.Now().Add(-time.Hour), jsonl)
+	if !ok || len(files) != 1 || filepath.Base(files[0]) != "rollout-new.jsonl" || len(notes) != 0 {
+		t.Errorf("since filter: files=%v notes=%v ok=%v", files, notes, ok)
+	}
+
+	// zero since keeps both, newest first.
+	files, _, ok = recentJSONLFiles(root, time.Time{}, jsonl)
+	if !ok || len(files) != 2 || filepath.Base(files[0]) != "rollout-new.jsonl" {
+		t.Errorf("zero since: files=%v ok=%v, want newest first", files, ok)
+	}
+
+	// missing store is a note, not an error.
+	files, notes, ok = recentJSONLFiles(filepath.Join(root, "nope"), time.Time{}, jsonl)
+	if ok || files != nil || len(notes) != 1 {
+		t.Errorf("missing store: files=%v notes=%v ok=%v", files, notes, ok)
+	}
+}
+
+func TestScanJSONLFileLongLine(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "rollout.jsonl")
+	m := "HCANARY-abcdef12"
+	content := "{\"small\":1}\n" + strings.Repeat("x", 300_000) + m + "\n"
+	os.WriteFile(path, []byte(content), 0o644)
+
+	evs, err := scanJSONLFile(path, []string{m})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(evs) != 1 || evs[0].Marker != m || !strings.HasSuffix(evs[0].Ref, ":2") {
+		t.Errorf("evidence = %+v, want one hit on line 2", evs)
+	}
+}
+
+func TestScanJSONLFilesStopsWhenAllFound(t *testing.T) {
+	dir := t.TempDir()
+	m1, m2 := "HCANARY-11111111", "HCANARY-22222222"
+	p1 := filepath.Join(dir, "a.jsonl")
+	p2 := filepath.Join(dir, "b.jsonl")
+	os.WriteFile(p1, []byte("has "+m1+"\n"), 0o644)
+	os.WriteFile(p2, []byte("has "+m2+"\n"), 0o644)
+
+	rec := Recall{}
+	scanJSONLFiles(&rec, []string{p1, p2}, []string{m1, m2})
+	if len(rec.Evidence) != 2 {
+		t.Fatalf("evidence = %+v, want both markers", rec.Evidence)
+	}
+	if len(rec.Sources) != 2 {
+		t.Errorf("sources = %v, want both files scanned", rec.Sources)
+	}
+
+	// When the first file proves everything, the second is never read.
+	rec = Recall{}
+	scanJSONLFiles(&rec, []string{p1, p1}, []string{m1})
+	if len(rec.Evidence) != 1 || len(rec.Sources) != 1 {
+		t.Errorf("early stop: evidence=%+v sources=%v", rec.Evidence, rec.Sources)
+	}
+}
+
+func TestAbbreviateHome(t *testing.T) {
+	home := withFakeHome(t)
+	sep := string(filepath.Separator)
+	cases := map[string]string{
+		home:                              "~",
+		home + sep + ".codex" + sep + "x": "~" + sep + ".codex" + sep + "x",
+		"/elsewhere/path":                 "/elsewhere/path",
+	}
+	for in, want := range cases {
+		if got := abbreviateHome(in); got != want {
+			t.Errorf("abbreviateHome(%q) = %q, want %q", in, got, want)
+		}
+	}
+}
+
+func TestUserHomeDirErrorDegrades(t *testing.T) {
+	orig := userHomeDir
+	userHomeDir = func() (string, error) { return "", errors.New("no home") }
+	t.Cleanup(func() { userHomeDir = orig })
+	t.Setenv("PATH", t.TempDir()) // no CLI either
+
+	if got := detectInstall("codex", ".codex"); got.State != NotInstalled {
+		t.Errorf("home error should degrade to NotInstalled, got %+v", got)
+	}
+	if got := abbreviateHome("/tmp/x"); got != "/tmp/x" {
+		t.Errorf("home error should leave paths alone, got %q", got)
+	}
+}
