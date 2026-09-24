@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="520" viewBox="0 0 920 520" role="img" aria-label="harness-canary brand: particle convergence into a canary-marked instruction file, with the three verdict states" data-palette="e656af-e76a74-f6acf5-2657acc483b5">
+  <defs>
+    <radialGradient id="hd-glow" cx="72%" cy="46%" r="52%">
+      <stop offset="0%" stop-color="#e656af" stop-opacity="0.22"/>
+      <stop offset="55%" stop-color="#e656af" stop-opacity="0.07"/>
+      <stop offset="100%" stop-color="#e656af" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="hd-rule" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e656af"/>
+      <stop offset="100%" stop-color="#e76a74"/>
+    </linearGradient>
+    <filter id="hd-blur" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="7"/>
+    </filter>
+    <pattern id="hd-grid" width="46" height="46" patternUnits="userSpaceOnUse">
+      <path d="M46 0H0V46" fill="none" stroke="#3a1833" stroke-width="1" opacity="0.55"/>
+    </pattern>
+  </defs>
+  <style>
+    .m{animation-duration:6s;animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+    .p{transform:translate(0,0)}
+    .ca{animation-name:ca}.cb{animation-name:cb}.cc{animation-name:cc}.cd{animation-name:cd}
+    @keyframes ca{0%{transform:translate(84px,-96px);opacity:0}12%{opacity:.95}72%{transform:translate(0,0);opacity:.85}100%{transform:translate(0,0);opacity:0}}
+    @keyframes cb{0%{transform:translate(-102px,-38px);opacity:0}12%{opacity:.9}72%{transform:translate(0,0);opacity:.8}100%{transform:translate(0,0);opacity:0}}
+    @keyframes cc{0%{transform:translate(64px,110px);opacity:0}12%{opacity:.9}72%{transform:translate(0,0);opacity:.8}100%{transform:translate(0,0);opacity:0}}
+    @keyframes cd{0%{transform:translate(-72px,86px);opacity:0}12%{opacity:.85}72%{transform:translate(0,0);opacity:.75}100%{transform:translate(0,0);opacity:0}}
+    .beat{animation-name:beat;animation-duration:2.4s;animation-iteration-count:infinite}
+    @keyframes beat{0%,100%{opacity:1}50%{opacity:.45}}
+    .nameGlow{animation-name:flicker;animation-duration:5s;animation-iteration-count:infinite}
+    @keyframes flicker{0%,100%{opacity:.85}45%{opacity:.55}60%{opacity:.9}}
+    @media (prefers-reduced-motion: reduce){.m,.beat,.nameGlow{animation:none !important}}
+  </style>
+
+  <rect width="920" height="520" fill="#0a0710"/>
+  <rect width="920" height="520" fill="url(#hd-grid)"/>
+  <rect width="920" height="520" fill="url(#hd-glow)"/>
+
+  <!-- wordmark -->
+  <g font-family="-apple-system,'Segoe UI','Noto Sans SC','PingFang SC',sans-serif">
+    <text x="64" y="150" font-size="13" letter-spacing="4.5" fill="#b29cb9">CANARY-RECALL PROTOCOL</text>
+    <text x="60" y="222" font-size="58" font-weight="700" fill="#e656af" filter="url(#hd-blur)" class="m nameGlow">harness-canary</text>
+    <text x="60" y="222" font-size="58" font-weight="700" fill="#fdeefd">harness-canary</text>
+    <rect x="64" y="248" width="300" height="4" rx="2" fill="url(#hd-rule)"/>
+    <text x="64" y="300" font-size="21" fill="#fdeefd" opacity="0.92">Prove which instruction files</text>
+    <text x="64" y="330" font-size="21" fill="#fdeefd" opacity="0.92">your Coding Agent actually loads.</text>
+    <text x="64" y="366" font-size="14" fill="#b29cb9">One offline command. No account. Files restored byte-for-byte.</text>
+
+    <!-- verdict chips -->
+    <g font-size="14" font-weight="600">
+      <circle cx="74" cy="418" r="6" fill="#4ade80" class="m beat"/>
+      <text x="90" y="423" fill="#fdeefd">LOADED</text>
+      <circle cx="206" cy="418" r="6" fill="#f87171" class="m beat" style="animation-delay:.5s"/>
+      <text x="222" y="423" fill="#fdeefd">NOT LOADED</text>
+      <circle cx="376" cy="418" r="6" fill="#facc15" class="m beat" style="animation-delay:1s"/>
+      <text x="392" y="423" fill="#fdeefd">NOT VERIFIED</text>
+    </g>
+    <text x="64" y="474" font-size="12.5" fill="#b29cb9" opacity="0.85">green = marker recalled in the transcript&#160;&#160;&#183;&#160;&#160;red = file silently skipped&#160;&#160;&#183;&#160;&#160;yellow = no verdict</text>
+  </g>
+
+  <!-- particle convergence into the canary-marked file -->
+  <g>
+    <circle class="m p ca" cx="700" cy="230" r="4.5" fill="#e656af"/>
+    <circle class="m p cb" cx="700" cy="230" r="3" fill="#f6acf5" style="animation-delay:.9s"/>
+    <circle class="m p cc" cx="700" cy="230" r="3.5" fill="#e76a74" style="animation-delay:1.8s"/>
+    <circle class="m p cd" cx="700" cy="230" r="2.5" fill="#e656af" style="animation-delay:2.6s"/>
+    <circle class="m p ca" cx="700" cy="230" r="2.5" fill="#f6acf5" style="animation-delay:3.1s"/>
+    <circle class="m p cb" cx="700" cy="230" r="4" fill="#e656af" style="animation-delay:3.8s"/>
+    <circle class="m p cc" cx="700" cy="230" r="2.5" fill="#f6acf5" style="animation-delay:4.7s"/>
+    <circle class="m p cd" cx="700" cy="230" r="3" fill="#e76a74" style="animation-delay:5.2s"/>
+    <circle class="m p ca" cx="700" cy="230" r="2" fill="#e656af" style="animation-delay:2s"/>
+    <circle class="m p cc" cx="700" cy="230" r="2" fill="#e656af" style="animation-delay:5.7s"/>
+
+    <!-- halo ring -->
+    <circle cx="700" cy="230" r="96" fill="none" stroke="#e656af" stroke-opacity="0.35" stroke-width="1.5" stroke-dasharray="3 7"/>
+    <circle cx="700" cy="230" r="120" fill="none" stroke="#3a1833" stroke-width="1"/>
+
+    <!-- instruction file with canary block -->
+    <g>
+      <rect x="655" y="185" width="90" height="104" rx="8" fill="#13101c" stroke="#e656af" stroke-width="1.6"/>
+      <text x="700" y="212" text-anchor="middle" font-size="12.5" font-weight="700" fill="#fdeefd" font-family="'SF Mono',Menlo,Consolas,monospace">AGENTS.md</text>
+      <rect x="668" y="226" width="64" height="7" rx="2" fill="#3a1833"/>
+      <rect x="668" y="240" width="52" height="7" rx="2" fill="#3a1833"/>
+      <rect x="668" y="256" width="64" height="18" rx="3" fill="#e656af" opacity="0.28" stroke="#e656af" stroke-width="1"/>
+      <text x="700" y="268.5" text-anchor="middle" font-size="8.5" fill="#f6acf5" font-family="'SF Mono',Menlo,Consolas,monospace">HCANARY-*</text>
+      <path d="M679 306 l7 7 l13 -14" fill="none" stroke="#4ade80" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <text x="700" y="356" text-anchor="middle" font-size="13" fill="#b29cb9">canary marker injected</text>
+    <text x="700" y="376" text-anchor="middle" font-size="13" fill="#b29cb9">recall checked per harness</text>
+  </g>
+</svg>

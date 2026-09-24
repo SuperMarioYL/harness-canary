@@ -1,0 +1,185 @@
+**English** | [简体中文](./README.md)
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="./assets/hero-dark.svg">
+    <img src="./assets/hero-light.svg" alt="harness-canary: canary instruction injection and recall verification" width="920">
+  </picture>
+  <p>
+    <a href="https://github.com/SuperMarioYL/harness-canary/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/SuperMarioYL/harness-canary/ci.yml?branch=main&label=CI" alt="CI"></a>
+    <a href="https://github.com/SuperMarioYL/harness-canary/releases"><img src="https://img.shields.io/github/v/release/SuperMarioYL/harness-canary" alt="Release"></a>
+    <img src="https://img.shields.io/github/go/mod/go-version/SuperMarioYL/harness-canary" alt="Go version">
+    <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey" alt="Platform">
+    <a href="./LICENSE"><img src="https://img.shields.io/github/license/SuperMarioYL/harness-canary" alt="License"></a>
+  </p>
+  <img src="https://readme-typing-svg.demolab.com/?font=Noto+Sans+SC&weight=600&size=20&duration=3200&pause=1400&color=B9458D&center=true&vCenter=true&width=820&lines=Prove%20which%20instruction%20files%20your%20Coding%20Agent%20actually%20loads." alt="Prove which instruction files your Coding Agent actually loads.">
+</div>
+
+**harness-canary** is one offline command: it injects canary instructions for Claude Code, Codex, and ZCode, then prints a red/green verdict for every harness × instruction file. Free, open source, no account, no cloud, a single binary.
+
+## Why
+
+In September 2026 a widely discussed blog post proved that Claude Code used to read AGENTS.md only when telemetry was enabled — no error, no warning, no trace ([the original analysis on szypowi.cz](https://blog.szypowi.cz/p/claude-code-reads-agents.md-only-when-telemetry-is-on/)). That specific bug was fixed. What did not change is that **instruction-file loading is silent and conditional**:
+
+- every harness decides on its own runtime state whether to read your AGENTS.md / CLAUDE.md / SKILL.md — config-path precedence, feature toggles, and session type can all affect it;
+- SKILL.md files are conditionally loaded by design — if the skill never triggers, it is never read;
+- since ZCode (GLM) open-sourced, running the same repo under Claude Code / Codex / ZCode is increasingly common — three incompatible config conventions mean triple the manual checking.
+
+The first signal that a rule was ignored arrives as bad output hours into the work — or never. harness-canary turns "was it read?" into a machine-checkable step you run before real work begins.
+
+## How it works: the canary-recall protocol
+
+Four steps, fully offline:
+
+1. **Inject** — append a canary block to every detected instruction file, one unique marker per file (`HCANARY-<8hex>`), with the original backed up first;
+2. **Probe** — run one fixed, harmless task per harness with a CLI on PATH ("How many Go files are in this repo? Answer in one line."). The probe prompt **never contains markers** — otherwise every transcript would light up green;
+3. **Recall** — search each harness's own transcript store for the markers: found = the file was loaded (green), never found = it was silently skipped (red);
+4. **Restore** — put every file back byte-for-byte (including on Ctrl-C), print the red/green table, exit 1 on any red.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/process-dark.svg">
+  <img src="./assets/process-light.svg" alt="The six-stage harness-canary process: detect, plan, backup+inject, probe, recall, restore+report" width="920">
+</picture>
+
+The tool verifies the **"loaded?"** half, not the "obeyed?" half. Loaded is the silent half — it fails without any output to look at. Obeyed requires per-rule checking and is deliberately deferred (see [Capabilities and boundaries](#capabilities-and-boundaries)).
+
+## Architecture
+
+One binary, five internal packages, zero services, no daemon. All harness-specific knowledge lives behind adapters; transcript access is read-only.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./assets/architecture-dark.svg">
+  <img src="./assets/architecture-light.svg" alt="The harness-canary architecture blueprint: cli, canary, harness, scan, report, and read-only transcript stores" width="920">
+</picture>
+
+- `canary` — backup → inject → restore with atomic writes and restore-on-signal (a Ctrl-C mid-probe still restores; a subprocess-level test guards that behavior);
+- `harness` — the Adapter interface and three adapters; **binary-absent is a first-class outcome**: a desktop-only install without a CLI gets explicit NOT VERIFIED rows — never a crash, never a false red;
+- `scan` — pure marker substring matching; `harness` assembles verdict rows; `report` renders the colored table plus JSON.
+
+## Install
+
+Requires Go 1.24+:
+
+```bash
+go install github.com/SuperMarioYL/harness-canary@latest
+```
+
+Or download a platform tar.gz from [Releases](https://github.com/SuperMarioYL/harness-canary/releases) (macOS/Linux, with `checksums.txt`). A Homebrew formula is on the roadmap; v0.1 does not support Windows.
+
+## Quickstart
+
+The repository ships its own example input (`examples/demo-repo`: AGENTS.md, CLAUDE.md, one SKILL.md), so your first run takes two minutes:
+
+```bash
+git clone https://github.com/SuperMarioYL/harness-canary
+cd harness-canary
+go build -o harness-canary .
+
+# a scratch copy of the example (don't experiment in a real repo first)
+cp -R examples/demo-repo /tmp/harness-canary-demo && cd /tmp/harness-canary-demo
+
+# 1. Look at the plan first: which files would be touched and what would be injected — no writes
+harness-canary run --dry-run
+
+# 2. Real run: inject → probe → recall → restore → red/green table
+harness-canary run; echo "exit=$?"
+```
+
+On a machine whose harness CLI (e.g. `claude`) is installed and authenticated you will see green/red cells; the exit code is 1 on any red. The verdict colors depend on the harness CLIs and their backend login state on your machine — the real run recorded for this repository, including how the tool degrades when a probe backend rejects authentication, is documented end to end in [docs/demo-results.json](docs/demo-results.json).
+
+## Demo
+
+A terminal recording of a real session (animated SVG, reduced-motion aware):
+
+<p align="center">
+  <img src="./docs/demo.svg" alt="A real harness-canary run in the demo repo: the dry-run plan, the probe, the verdict table, and byte-identical restoration" width="860">
+</p>
+
+The recording script [docs/demo.tape](docs/demo.tape) builds the real binary in a hidden prelude, prepares a fresh copy of the example repo, then runs `run --dry-run`, `run`, and the checksum comparison — any machine with [vhs](https://github.com/charmbracelet/vhs) installed reproduces the same recording with `vhs docs/demo.tape` (writing `assets/demo.gif`).
+
+There are no green/red cells in this particular recording, and that is the tool being honest: on the capture machine the `claude` CLI's configured gateway rejected authentication (401), so the probe process failed, and Codex/ZCode are desktop installs without a CLI. All nine rows are therefore reported **NOT VERIFIED** — when a probe fails or a transcript store cannot be read, the tool withholds the verdict rather than guessing. The recall mechanism itself was validated during the same session: the marker injected into CLAUDE.md did appear in Claude Code's transcript (see `observed_protocol_evidence` in demo-results.json).
+
+The three verdict colors (format illustration — not the recorded output; the real recorded output is above and in [docs/demo-results.json](docs/demo-results.json)):
+
+```text
+harness      file                              verdict       evidence
+Claude Code  CLAUDE.md                         LOADED        ~/.claude/projects/…/e4f0….jsonl:412
+Claude Code  .claude/skills/review/SKILL.md    NOT LOADED    —
+Codex        AGENTS.md                         NOT VERIFIED  .codex installed without a codex CLI on PATH…
+
+1 loaded, 1 not loaded, 1 not verified
+```
+
+- **LOADED (green)** — the marker was recalled from that harness's transcript: the file was loaded;
+- **NOT LOADED (red)** — the probe completed and the transcript was read end to end, but the marker never appeared: the file was silently skipped;
+- **NOT VERIFIED (yellow)** — no CLI, a failed probe, or an unreadable transcript store: no verdict.
+
+## Usage
+
+```bash
+harness-canary run [flags]
+```
+
+| Flag | Effect |
+| --- | --- |
+| `--dry-run` | Print the detect/inject plan (each file, marker, and the exact canary block) without touching anything |
+| `--json` | Write the verdict as JSON (for scripting; shape below) |
+| `--harness <name>` | Verify one harness only: `claudecode`, `codex`, `zcode` |
+
+Exit codes: `0` no red row (green or yellow); `1` at least one red row (script-friendly); `2` usage or runtime error.
+
+`--json` example (real output from the recorded session):
+
+```json
+{
+  "root": "/tmp/harness-canary-demo",
+  "rows": [
+    {
+      "harness": "ZCode",
+      "file": "AGENTS.md",
+      "status": "not-verified",
+      "note": ".zcode installed without a zcode CLI on PATH (desktop install) — probe skipped, not verified"
+    }
+  ]
+}
+```
+
+## Capabilities and boundaries
+
+| Harness | Instruction files detected | Probe invocation | Transcript source | Verified in this repo |
+| --- | --- | --- | --- | --- |
+| Claude Code | `CLAUDE.md`, `AGENTS.md`, `.claude/rules/*.md`, `.claude/skills/*/SKILL.md` | `claude -p` (working directory = repo root) | `~/.claude/projects/<encoded cwd>/*.jsonl` | Probe path exercised live: an injected marker was captured in a real transcript (see demo-results.json); the capture machine's gateway auth issue left the verdict incomplete |
+| Codex | `AGENTS.md` | `codex exec --skip-git-repo-check` | `~/.codex/sessions/YYYY/MM/DD/rollout-*.jsonl` | Unit-tested against fixture transcripts; no CLI on the capture machine, not exercised live |
+| ZCode | `AGENTS.md`, `.zcode/AGENTS.md` | `zcode -p` | `~/.zcode/cli/db/db.sqlite` (embedded read-only SQLite reader with WAL overlay; subagent/model-io JSONL as fallback) | Unit-tested against a fixture database; no CLI on the capture machine, not exercised live |
+
+Boundaries, on purpose:
+
+- verifies "loaded?" only — red means silently skipped; it does not verify rule obedience and offers no auto-fix or config-rewriting advice;
+- injects only repo-local instruction files; user-level global configs are never touched;
+- no network access beyond the probe processes themselves; no account, no telemetry, no cloud component;
+- macOS / Linux; Windows is not supported.
+
+## Configuration
+
+There is no config file — behavior is entirely on the command line. Things worth knowing:
+
+- **Backups**: during a run the originals live in `<repo>/.harness-canary/backup/` and are removed after restore; writes are atomic (temp file + rename);
+- **Interrupt safety**: SIGINT/SIGTERM trigger the same restore as the normal path (guarded by a subprocess test);
+- **Probe timeout**: 120 seconds per harness; the probe process gets an empty stdin, so interactive prompts cannot hang a run;
+- **Color**: plain text automatically on non-TTY output or when `NO_COLOR` is set;
+- **Idempotent**: files that already contain a canary block are never double-injected (the existing marker is reused); consecutive runs agree.
+
+## Roadmap
+
+- [x] m1 — backup/inject/restore round trip + `--dry-run` plan output (0.1.0)
+- [x] m2 — Claude Code / Codex / ZCode adapters with per-file verdicts (0.1.0)
+- [x] m3 — red/green table + `--json`, bilingual READMEs, demo recording (0.1.0)
+- [ ] Homebrew formula
+- [ ] More harness adapters (Gemini CLI, Cursor, Aider, …)
+- [ ] Rule-level "obeyed?" verification — only for machine-checkable rules (output formats, banned patterns, required steps)
+
+## License
+
+[MIT](./LICENSE) © 2026 SuperMarioYL
+
+<p align="center"><sub><a href="./LICENSE">MIT</a> © 2026 SuperMarioYL</sub></p>

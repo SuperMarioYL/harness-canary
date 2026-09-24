@@ -1,0 +1,8 @@
+{
+  "name": "harness-canary",
+  "title": "harness-canary",
+  "description": "Pre-flight red/green checks proving which instruction files your coding agent actually loads.",
+  "github": "https://github.com/SuperMarioYL/harness-canary",
+  "locale": "zh-CN",
+  "palette": "auto"
+}

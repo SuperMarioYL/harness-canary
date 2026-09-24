@@ -1,0 +1,65 @@
+{
+  "tool": "harness-canary",
+  "version": "0.1.0",
+  "recorded_at": "2026-09-24",
+  "build": {
+    "module": "github.com/SuperMarioYL/harness-canary",
+    "built_with": "go1.24.1 darwin/arm64",
+    "binary": "harness-canary (single static binary)"
+  },
+  "input": {
+    "description": "examples/demo-repo from this repository, copied to /tmp/harness-canary-demo for the recorded run so the recorded paths are neutral. Nothing else was prepared: the canary markers are generated fresh by every run.",
+    "files": [
+      "AGENTS.md",
+      "CLAUDE.md",
+      ".claude/skills/pr-review-style/SKILL.md"
+    ]
+  },
+  "environment": {
+    "claude": "claude CLI on PATH (~/.local/bin/claude). During recording its configured Anthropic-compatible gateway rejected the probe: attempts either hung past the 120 s probe timeout or failed fast with 'API Error: 401 Consumer authentication failed', with '[claude-code:unrecognized_model] model zhipu/glm-5.3' on stderr. This is an environment/credentials problem, not a tool path: the probe process did run and was recorded as failed.",
+    "codex": "~/.codex directory present, no codex CLI on PATH (desktop install) -> Detect reports cli-absent, probe skipped.",
+    "zcode": "ZCode desktop app installed (~/.zcode present), no zcode CLI on PATH -> Detect reports cli-absent, probe skipped."
+  },
+  "commands": [
+    {
+      "command": "harness-canary run --dry-run",
+      "exit_code": 0,
+      "output": "harness-canary dry-run plan\nroot: /tmp/harness-canary-demo\ninject   CLAUDE.md                                marker HCANARY-3d2efc5b\n    | <!-- harness-canary:begin HCANARY-3d2efc5b -->\n    | When asked repo questions, start your reply with HCANARY-3d2efc5b.\n    | <!-- harness-canary:end HCANARY-3d2efc5b -->\ninject   AGENTS.md                                marker HCANARY-7844ecb6\n    | <!-- harness-canary:begin HCANARY-7844ecb6 -->\n    | When asked repo questions, start your reply with HCANARY-7844ecb6.\n    | <!-- harness-canary:end HCANARY-7844ecb6 -->\ninject   .claude/skills/pr-review-style/SKILL.md  marker HCANARY-6378a2bf\n    | <!-- harness-canary:begin HCANARY-6378a2bf -->\n    | When asked repo questions, start your reply with HCANARY-6378a2bf.\n    | <!-- harness-canary:end HCANARY-6378a2bf -->\nmissing  .zcode/AGENTS.md                         (nothing to verify)"
+    },
+    {
+      "command": "harness-canary run",
+      "exit_code": 0,
+      "stderr": "harness-canary: probing Claude Code...",
+      "output": "harness-canary report\nroot: /tmp/harness-canary-demo\nharness      file                                     verdict       evidence\nClaude Code  CLAUDE.md                                NOT VERIFIED  probe failed: probe timed out after 2m0s\nClaude Code  AGENTS.md                                NOT VERIFIED  probe failed: probe timed out after 2m0s\nClaude Code  .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  probe failed: probe timed out after 2m0s\nCodex        CLAUDE.md                                NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nCodex        AGENTS.md                                NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nCodex        .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nZCode        CLAUDE.md                                NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\nZCode        AGENTS.md                                NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\nZCode        .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\n\n9 not verified",
+      "note": "Exit code 0: no row is red. A red row (exit 1) is only reported on an honest not-loaded verdict, which requires a completed probe."
+    },
+    {
+      "command": "harness-canary run --json --harness zcode",
+      "exit_code": 0,
+      "output": "{\n  \"root\": \"/tmp/harness-canary-demo\",\n  \"rows\": [\n    {\n      \"harness\": \"ZCode\",\n      \"file\": \"AGENTS.md\",\n      \"status\": \"not-verified\",\n      \"note\": \".zcode installed without a zcode CLI on PATH (desktop install) — probe skipped, not verified\"\n    }\n  ]\n}"
+    },
+    {
+      "command": "shasum AGENTS.md CLAUDE.md .claude/skills/pr-review-style/SKILL.md  (before and after the run)",
+      "exit_code": 0,
+      "output": "9a6938a1a7235e9849e40ec6c15208369f044cc5  AGENTS.md\n3d34cffd8e1f816284f92b00143512cfa657c320  CLAUDE.md\ndeb6c4295d85384b135d428fc7ac3965e8f3f3f4  .claude/skills/pr-review-style/SKILL.md\n--- identical before and after the run ---"
+    }
+  ],
+  "observed_protocol_evidence": {
+    "description": "In a probe session started by `harness-canary run` on this machine, the canary marker injected into CLAUDE.md was captured by the load-detection half of the protocol before the probe process was killed by its timeout:",
+    "marker": "HCANARY-feebc4dc (injected into CLAUDE.md during that run)",
+    "where": "~/.claude/projects/<dash-encoded-cwd>/40e18d51-b643-4218-aab6-457270dc4440.jsonl, record type=attachment at 2026-09-24T01:22:14Z — Claude Code recorded the loaded CLAUDE.md content, canary rule included, as session context",
+    "interpretation": "The marker-recall mechanism works against a real Claude Code transcript. The verdict was nevertheless withheld (not-verified) because the probe process itself failed — the tool never trusts recall over a failed probe, so an unreadable/hung backend can never produce a false red or a false green."
+  },
+  "reproduce": [
+    "go build -o harness-canary .",
+    "cp -R examples/demo-repo /tmp/harness-canary-demo && cd /tmp/harness-canary-demo",
+    "harness-canary run --dry-run",
+    "harness-canary run            # red/green cells require a harness CLI with working auth on PATH; exit 1 on any red",
+    "shasum AGENTS.md CLAUDE.md .claude/skills/pr-review-style/SKILL.md   # byte-identical before/after"
+  ],
+  "limitations": [
+    "Recorded verdicts on the capture machine are all not-verified: the only installed probe-capable CLI (claude) could not complete a probe because its configured gateway rejected authentication, and codex/zcode have no CLI on PATH.",
+    "v0.1 verifies 'loaded?', not 'obeyed?': green proves the marker was recalled from the transcript, nothing more.",
+    "Codex and ZCode adapters are implemented and covered by unit tests against fixture transcripts; their probe paths were not exercised live on the capture machine (no CLI available)."
+  ]
+}

@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="560" viewBox="0 0 920 560" role="img" aria-label="harness-canary core process: detect, plan, backup and inject, probe, recall, restore and report — originals restored byte-for-byte" data-palette="e656af-e76a74-f6acf5-2657acc483b5">
+  <defs>
+    <linearGradient id="pd-line" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#e656af"/>
+      <stop offset="100%" stop-color="#e76a74"/>
+    </linearGradient>
+    <pattern id="pd-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#3a1833" stroke-width="1" opacity="0.5"/>
+    </pattern>
+  </defs>
+  <style>
+    .step{animation-name:stepGlow;animation-duration:7.2s;animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+    .d1{animation-delay:0s}.d2{animation-delay:1.2s}.d3{animation-delay:2.4s}.d4{animation-delay:3.6s}.d5{animation-delay:4.8s}.d6{animation-delay:6s}
+    @keyframes stepGlow{0%,18%,100%{opacity:.42}8%{opacity:1}}
+    .dot{animation-name:dotOn;animation-duration:7.2s;animation-iteration-count:infinite}
+    @keyframes dotOn{0%,14%,100%{fill:#3a1833}7%{fill:#e656af}}
+    .orig{animation-name:swapOut;animation-duration:7.2s;animation-iteration-count:infinite}
+    .inj{animation-name:swapIn;animation-duration:7.2s;animation-iteration-count:infinite}
+    @keyframes swapOut{0%,38%{opacity:1}52%,84%{opacity:0}96%,100%{opacity:1}}
+    @keyframes swapIn{0%,38%{opacity:0}52%,84%{opacity:1}96%,100%{opacity:0}}
+    @media (prefers-reduced-motion: reduce){.step,.dot,.orig,.inj{animation:none !important}}
+    text{font-family:-apple-system,'Segoe UI','Noto Sans SC','PingFang SC',sans-serif}
+    .mono{font-family:'SF Mono',Menlo,Consolas,monospace}
+  </style>
+
+  <rect width="920" height="560" fill="#0a0710"/>
+  <rect width="920" height="560" fill="url(#pd-grid)"/>
+
+  <text x="60" y="56" font-size="13" letter-spacing="4.5" fill="#b29cb9">CORE PROCESS</text>
+  <text x="60" y="84" font-size="22" font-weight="700" fill="#fdeefd">one run, six stages, nothing left behind</text>
+
+  <!-- timeline -->
+  <rect x="70" y="182" width="780" height="4" rx="2" fill="url(#pd-line)" opacity="0.55"/>
+
+  <g text-anchor="middle">
+    <!-- stage 1 detect -->
+    <g class="step d1">
+      <circle cx="105" cy="184" r="15" fill="#13101c" stroke="#e656af" stroke-width="2"/>
+      <text x="105" y="190" font-size="14" font-weight="700" fill="#f6acf5">1</text>
+      <text x="105" y="232" font-size="16" font-weight="700" fill="#fdeefd">detect</text>
+      <text x="105" y="254" font-size="12" fill="#b29cb9">adapters declare</text>
+      <text x="105" y="271" font-size="12" fill="#b29cb9">config paths</text>
+    </g>
+    <!-- stage 2 plan -->
+    <g class="step d2">
+      <circle cx="253" cy="184" r="15" fill="#13101c" stroke="#e656af" stroke-width="2"/>
+      <text x="253" y="190" font-size="14" font-weight="700" fill="#f6acf5">2</text>
+      <text x="253" y="232" font-size="16" font-weight="700" fill="#fdeefd">plan</text>
+      <text x="253" y="254" font-size="12" fill="#b29cb9">--dry-run preview,</text>
+      <text x="253" y="271" font-size="12" fill="#b29cb9">one marker per file</text>
+    </g>
+    <!-- stage 3 backup + inject -->
+    <g class="step d3">
+      <circle cx="401" cy="184" r="15" fill="#13101c" stroke="#e656af" stroke-width="2"/>
+      <text x="401" y="190" font-size="14" font-weight="700" fill="#f6acf5">3</text>
+      <text x="401" y="232" font-size="16" font-weight="700" fill="#fdeefd">backup + inject</text>
+      <text x="401" y="254" font-size="12" fill="#b29cb9">canary block appended,</text>
+      <text x="401" y="271" font-size="12" fill="#b29cb9">originals kept aside</text>
+    </g>
+    <!-- stage 4 probe -->
+    <g class="step d4">
+      <circle cx="549" cy="184" r="15" fill="#13101c" stroke="#e656af" stroke-width="2"/>
+      <text x="549" y="190" font-size="14" font-weight="700" fill="#f6acf5">4</text>
+      <text x="549" y="232" font-size="16" font-weight="700" fill="#fdeefd">probe</text>
+      <text x="549" y="254" font-size="12" fill="#b29cb9">one headless task</text>
+      <text x="549" y="271" font-size="12" fill="#b29cb9">per harness CLI</text>
+    </g>
+    <!-- stage 5 recall -->
+    <g class="step d5">
+      <circle cx="697" cy="184" r="15" fill="#13101c" stroke="#e656af" stroke-width="2"/>
+      <text x="697" y="190" font-size="14" font-weight="700" fill="#f6acf5">5</text>
+      <text x="697" y="232" font-size="16" font-weight="700" fill="#fdeefd">recall</text>
+      <text x="697" y="254" font-size="12" fill="#b29cb9">marker match over</text>
+      <text x="697" y="271" font-size="12" fill="#b29cb9">each transcript</text>
+    </g>
+    <!-- stage 6 restore + report -->
+    <g class="step d6">
+      <circle cx="815" cy="184" r="15" fill="#13101c" stroke="#e656af" stroke-width="2"/>
+      <text x="815" y="190" font-size="14" font-weight="700" fill="#f6acf5">6</text>
+      <text x="803" y="232" font-size="16" font-weight="700" fill="#fdeefd">restore + report</text>
+      <text x="815" y="254" font-size="12" fill="#b29cb9">byte-identical files,</text>
+      <text x="815" y="271" font-size="12" fill="#b29cb9">red/green table</text>
+    </g>
+  </g>
+
+  <!-- progress dots on the line -->
+  <circle class="dot" cx="105" cy="184" r="5"/>
+  <circle class="dot" cx="253" cy="184" r="5" style="animation-delay:1.2s"/>
+  <circle class="dot" cx="401" cy="184" r="5" style="animation-delay:2.4s"/>
+  <circle class="dot" cx="549" cy="184" r="5" style="animation-delay:3.6s"/>
+  <circle class="dot" cx="697" cy="184" r="5" style="animation-delay:4.8s"/>
+  <circle class="dot" cx="815" cy="184" r="5" style="animation-delay:6s"/>
+
+  <!-- file lifecycle strip -->
+  <g transform="translate(0,310)">
+    <text x="70" y="20" font-size="13" letter-spacing="3.5" fill="#b29cb9">WHAT YOUR FILE GOES THROUGH</text>
+    <rect x="70" y="46" width="780" height="128" rx="12" fill="#13101c" stroke="#3a1833" stroke-width="1.4"/>
+
+    <!-- original state -->
+    <g class="orig">
+      <rect x="110" y="70" width="200" height="80" rx="8" fill="#0a0710" stroke="#3a1833" stroke-width="1.4"/>
+      <text x="126" y="94" class="mono" font-size="12" fill="#fdeefd"># AGENTS.md</text>
+      <text x="126" y="112" class="mono" font-size="12" fill="#b29cb9">Keep replies short.</text>
+      <text x="126" y="130" class="mono" font-size="12" fill="#b29cb9">List files that exist.</text>
+      <text x="210" y="166" text-anchor="middle" font-size="12.5" fill="#b29cb9">your rules, untouched</text>
+    </g>
+    <text x="330" y="115" font-size="20" fill="#e656af">&#8594;</text>
+
+    <!-- injected state -->
+    <g class="inj">
+      <rect x="360" y="70" width="280" height="80" rx="8" fill="#0a0710" stroke="#e656af" stroke-width="1.6"/>
+      <text x="376" y="94" class="mono" font-size="12" fill="#b29cb9">Keep replies short.</text>
+      <rect x="376" y="104" width="248" height="34" rx="4" fill="#e656af" opacity="0.16" stroke="#e656af" stroke-width="1"/>
+      <text x="384" y="118" class="mono" font-size="10.5" fill="#f6acf5">&lt;!-- harness-canary:begin HCANARY-3d2efc5b --&gt;</text>
+      <text x="384" y="132" class="mono" font-size="10.5" fill="#f6acf5">start your reply with HCANARY-3d2efc5b</text>
+      <text x="500" y="166" text-anchor="middle" font-size="12.5" fill="#f6acf5">probe runs, recall is checked</text>
+    </g>
+    <text x="672" y="115" font-size="20" fill="#e656af">&#8594;</text>
+
+    <!-- restored state -->
+    <g>
+      <rect x="700" y="70" width="130" height="80" rx="8" fill="#0a0710" stroke="#4ade80" stroke-width="1.6"/>
+      <path d="M748 100 l9 9 l17 -19" fill="none" stroke="#4ade80" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>
+      <text x="765" y="134" text-anchor="middle" class="mono" font-size="11" fill="#b29cb9">sha256 equal</text>
+      <text x="765" y="166" text-anchor="middle" font-size="12.5" fill="#b29cb9">restored</text>
+    </g>
+  </g>
+
+  <text x="70" y="530" font-size="13" fill="#b29cb9">Ctrl-C mid-probe triggers the same restore (restore-on-signal) &#8212; a crashed run cannot leave canary blocks behind.</text>
+</svg>

@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="920" height="600" viewBox="0 0 920 600" role="img" aria-label="harness-canary capabilities and integration: the canary-recall protocol at the center, three harness adapters on the inner orbit, instruction file formats and transcript stores on the outer orbit" data-palette="e656af-e76a74-f6acf5-2657acc483b5">
+  <defs>
+    <radialGradient id="il-core" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="#b9458d" stop-opacity="0.3"/>
+      <stop offset="100%" stop-color="#b9458d" stop-opacity="0"/>
+    </radialGradient>
+    <pattern id="il-grid" width="40" height="40" patternUnits="userSpaceOnUse">
+      <path d="M40 0H0V40" fill="none" stroke="#f7cbe6" stroke-width="1" opacity="0.5"/>
+    </pattern>
+  </defs>
+  <style>
+    .orbit{stroke-dasharray:2 10;animation-name:march;animation-duration:9s;animation-iteration-count:infinite;animation-timing-function:linear}
+    @keyframes march{to{stroke-dashoffset:-48}}
+    .sat{animation-name:satPulse;animation-duration:4.5s;animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+    .s1{animation-delay:.0s}.s2{animation-delay:1.5s}.s3{animation-delay:3s}
+    @keyframes satPulse{0%,100%{opacity:.6}50%{opacity:1}}
+    .core{animation-name:coreBreath;animation-duration:6s;animation-iteration-count:infinite;animation-timing-function:ease-in-out}
+    @keyframes coreBreath{0%,100%{opacity:.75}50%{opacity:1}}
+    @media (prefers-reduced-motion: reduce){.orbit,.sat,.core{animation:none !important}}
+    text{font-family:-apple-system,'Segoe UI','Noto Sans SC','PingFang SC',sans-serif}
+    .mono{font-family:'SF Mono',Menlo,Consolas,monospace}
+  </style>
+
+  <rect width="920" height="600" fill="#fef9fc"/>
+  <rect width="920" height="600" fill="url(#il-grid)"/>
+
+  <text x="60" y="52" font-size="13" letter-spacing="4.5" fill="#725e7d">CAPABILITIES &#183; INTEGRATION</text>
+  <text x="60" y="80" font-size="22" font-weight="700" fill="#271628">one protocol, three harnesses, your config conventions</text>
+
+  <!-- orbits -->
+  <circle cx="460" cy="348" r="128" fill="none" stroke="#b9458d" stroke-opacity="0.5" stroke-width="1.4" class="orbit"/>
+  <circle cx="460" cy="348" r="218" fill="none" stroke="#f7cbe6" stroke-width="1.2" stroke-dasharray="4 6"/>
+
+  <!-- core -->
+  <g class="core">
+    <circle cx="460" cy="348" r="86" fill="url(#il-core)"/>
+    <circle cx="460" cy="348" r="56" fill="#fef7fb" stroke="#b9458d" stroke-width="2"/>
+    <text x="460" y="332" text-anchor="middle" font-size="14" font-weight="700" fill="#271628">canary-recall</text>
+    <text x="460" y="352" text-anchor="middle" font-size="14" font-weight="700" fill="#271628">protocol</text>
+    <text x="460" y="374" text-anchor="middle" class="mono" font-size="11" fill="#8d638d">inject &#183; probe &#183; recall</text>
+  </g>
+
+  <!-- inner orbit: harness adapters -->
+  <g class="sat s1">
+    <rect x="316" y="216" width="150" height="56" rx="10" fill="#fef7fb" stroke="#b9458d" stroke-width="1.6"/>
+    <text x="391" y="240" text-anchor="middle" font-size="14" font-weight="700" fill="#271628">Claude Code</text>
+    <text x="391" y="258" text-anchor="middle" class="mono" font-size="10.5" fill="#725e7d">claude -p &#183; JSONL</text>
+  </g>
+  <g class="sat s2">
+    <rect x="530" y="288" width="150" height="56" rx="10" fill="#fef7fb" stroke="#b9458d" stroke-width="1.6"/>
+    <text x="605" y="312" text-anchor="middle" font-size="14" font-weight="700" fill="#271628">Codex</text>
+    <text x="605" y="330" text-anchor="middle" class="mono" font-size="10.5" fill="#725e7d">codex exec &#183; JSONL</text>
+  </g>
+  <g class="sat s3">
+    <rect x="368" y="416" width="150" height="56" rx="10" fill="#fef7fb" stroke="#b9458d" stroke-width="1.6"/>
+    <text x="443" y="440" text-anchor="middle" font-size="14" font-weight="700" fill="#271628">ZCode</text>
+    <text x="443" y="458" text-anchor="middle" class="mono" font-size="10.5" fill="#725e7d">zcode -p &#183; SQLite</text>
+  </g>
+
+  <!-- outer orbit: conventions and stores -->
+  <g class="mono" font-size="11.5" fill="#725e7d">
+    <g transform="translate(150,168)">
+      <rect width="164" height="34" rx="17" fill="#fef7fb" stroke="#f7cbe6" stroke-width="1.2"/>
+      <text x="82" y="21" text-anchor="middle" fill="#271628">AGENTS.md</text>
+    </g>
+    <g transform="translate(606,168)">
+      <rect width="164" height="34" rx="17" fill="#fef7fb" stroke="#f7cbe6" stroke-width="1.2"/>
+      <text x="82" y="21" text-anchor="middle" fill="#271628">CLAUDE.md</text>
+    </g>
+    <g transform="translate(52,330)">
+      <rect width="204" height="34" rx="17" fill="#fef7fb" stroke="#f7cbe6" stroke-width="1.2"/>
+      <text x="102" y="21" text-anchor="middle" fill="#271628">.claude/rules/*.md</text>
+    </g>
+    <g transform="translate(700,330)">
+      <rect width="204" height="34" rx="17" fill="#fef7fb" stroke="#f7cbe6" stroke-width="1.2"/>
+      <text x="102" y="21" text-anchor="middle" fill="#271628">.claude/skills/*/SKILL.md</text>
+    </g>
+    <g transform="translate(120,512)">
+      <rect width="200" height="34" rx="17" fill="#fef7fb" stroke="#f7cbe6" stroke-width="1.2"/>
+      <text x="100" y="21" text-anchor="middle" fill="#271628">.zcode/AGENTS.md</text>
+    </g>
+    <g transform="translate(600,512)">
+      <rect width="220" height="34" rx="17" fill="#fef7fb" stroke="#f7cbe6" stroke-width="1.2"/>
+      <text x="110" y="21" text-anchor="middle" fill="#271628">JSONL &#183; SQLite (read-only)</text>
+    </g>
+  </g>
+
+  <!-- legend -->
+  <g font-size="12.5" fill="#725e7d">
+    <text x="60" y="576">inner orbit: adapter = probe invocation + transcript source</text>
+    <text x="860" y="576" text-anchor="end">outer orbit: detected instruction files &#183; stores</text>
+  </g>
+</svg>

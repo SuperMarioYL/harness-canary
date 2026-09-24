@@ -1,0 +1,87 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1000" height="620" viewBox="0 0 1000 620" role="img" aria-label="Terminal recording of a real harness-canary session in the demo repo: the dry-run plan, then a run whose probe cannot reach the configured harness backend, so every row is reported NOT VERIFIED and the originals are restored" data-palette="e656af-e76a74-f6acf5-2657acc483b5" xml:space="preserve">
+  <defs>
+    <linearGradient id="dt-bar" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#1c1322"/>
+      <stop offset="100%" stop-color="#140d19"/>
+    </linearGradient>
+  </defs>
+  <style>
+    text{font-family:'SF Mono',Menlo,Consolas,'DejaVu Sans Mono',monospace;font-size:13px}
+    .cover{transform-box:fill-box;transform-origin:100% 50%;transform:scaleX(0);animation-name:typeOut;animation-timing-function:steps(30,end);animation-fill-mode:both}
+    .c1{animation-duration:1.1s;animation-delay:.5s}
+    .c2{animation-duration:.7s;animation-delay:6.4s}
+    @keyframes typeOut{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+    .caret{opacity:0;animation-name:blink;animation-duration:1.05s;animation-iteration-count:infinite;animation-timing-function:steps(1,end)}
+    @keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}
+    .fade1{animation-name:fadeCaret;animation-duration:.4s;animation-timing-function:ease-out;animation-fill-mode:forwards;animation-delay:6.2s}
+    @keyframes fadeCaret{to{opacity:0}}
+    .ln{animation-name:reveal;animation-duration:.4s;animation-fill-mode:both;animation-timing-function:ease-out}
+    @keyframes reveal{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+    .v{animation-name:vglow;animation-duration:2.6s;animation-iteration-count:infinite}
+    @keyframes vglow{0%,100%{opacity:1}50%{opacity:.62}}
+    @media (prefers-reduced-motion: reduce){
+      .cover{animation:none !important}
+      .caret{animation:none !important}
+      .fade1{animation:none !important}
+      .ln{animation:none !important}
+      .v{animation:none !important}
+    }
+  </style>
+
+  <!-- window -->
+  <rect x="0" y="0" width="1000" height="620" rx="14" fill="#140d19" stroke="#3a1833" stroke-width="1.5"/>
+  <rect x="0" y="0" width="1000" height="42" rx="14" fill="url(#dt-bar)"/>
+  <rect x="0" y="28" width="1000" height="14" fill="url(#dt-bar)"/>
+  <circle cx="26" cy="21" r="6.5" fill="#f87171"/>
+  <circle cx="48" cy="21" r="6.5" fill="#facc15"/>
+  <circle cx="70" cy="21" r="6.5" fill="#4ade80"/>
+  <text x="500" y="25" text-anchor="middle" fill="#b29cb9" font-size="12.5">harness-canary &#8212; /tmp/harness-canary-demo (examples/demo-repo)</text>
+
+  <!-- ============ session ============ -->
+  <!-- y baseline starts at 72, line height 24 -->
+
+  <!-- command 1 -->
+  <g>
+    <text x="28" y="76"><tspan fill="#4ade80">$&#160;</tspan><tspan fill="#fdeefd">harness-canary run --dry-run</tspan></text>
+    <rect class="cover c1" x="55" y="64" width="252" height="18" fill="#140d19"/>
+    <g class="fade1">
+      <rect class="caret" x="281" y="64" width="8" height="16" fill="#f6acf5"/>
+    </g>
+  </g>
+
+  <g>
+    <text class="ln" style="animation-delay:1.8s" x="28" y="100" fill="#b29cb9">harness-canary dry-run plan</text>
+    <text class="ln" style="animation-delay:2.0s" x="28" y="124" fill="#b29cb9">root: /tmp/harness-canary-demo</text>
+    <text class="ln" style="animation-delay:2.2s" x="28" y="148" fill="#b29cb9">inject   CLAUDE.md                                marker <tspan fill="#f6acf5">HCANARY-3d2efc5b</tspan></text>
+    <text class="ln" style="animation-delay:2.4s" x="28" y="172" fill="#7a6681">    | When asked repo questions, start your reply with HCANARY-3d2efc5b.</text>
+    <text class="ln" style="animation-delay:2.6s" x="28" y="196" fill="#b29cb9">inject   AGENTS.md                                marker <tspan fill="#f6acf5">HCANARY-7844ecb6</tspan></text>
+    <text class="ln" style="animation-delay:2.8s" x="28" y="220" fill="#b29cb9">inject   .claude/skills/pr-review-style/SKILL.md  marker <tspan fill="#f6acf5">HCANARY-6378a2bf</tspan></text>
+    <text class="ln" style="animation-delay:3.0s" x="28" y="244" fill="#b29cb9">missing  .zcode/AGENTS.md                         (nothing to verify)</text>
+  </g>
+
+  <!-- command 2 -->
+  <g>
+    <text class="ln" style="animation-delay:5.8s" x="28" y="282"><tspan fill="#4ade80">$&#160;</tspan><tspan fill="#fdeefd">harness-canary run</tspan></text>
+    <rect class="cover c2" x="79" y="270" width="152" height="18" fill="#140d19"/>
+    <rect class="caret" x="231" y="270" width="8" height="16" fill="#f6acf5" style="animation-delay:7.1s"/>
+  </g>
+
+  <g>
+    <text class="ln" style="animation-delay:7.3s" x="28" y="306" fill="#b29cb9" font-style="italic">harness-canary: probing Claude Code...</text>
+    <text class="ln" style="animation-delay:7.6s" x="28" y="330" fill="#fdeefd" font-weight="bold">harness      file                                     verdict       evidence</text>
+    <text class="ln" style="animation-delay:7.9s" x="28" y="354" fill="#b29cb9">Claude Code  CLAUDE.md                                <tspan class="v" fill="#facc15" font-weight="bold">NOT VERIFIED</tspan>  probe failed: probe timed out after 2m0s</text>
+    <text class="ln" style="animation-delay:8.1s" x="28" y="378" fill="#b29cb9">Codex        AGENTS.md                                <tspan class="v" fill="#facc15" font-weight="bold">NOT VERIFIED</tspan>  .codex installed without a codex CL&#8230;stall) &#8212; probe skipped, not verified</text>
+    <text class="ln" style="animation-delay:8.3s" x="28" y="402" fill="#b29cb9">ZCode        AGENTS.md                                <tspan class="v" fill="#facc15" font-weight="bold">NOT VERIFIED</tspan>  .zcode installed without a zcode CL&#8230;stall) &#8212; probe skipped, not verified</text>
+    <text class="ln" style="animation-delay:8.5s" x="28" y="426" fill="#7a6681">&#8230; 6 more rows &#8212; full output in docs/demo-results.json</text>
+    <text class="ln" style="animation-delay:8.8s" x="28" y="462" fill="#fdeefd" font-weight="bold">9 not verified</text>
+    <text class="ln" style="animation-delay:9.1s" x="28" y="486" fill="#4ade80">&#10003; originals restored byte-for-byte (sha256 equal, before = after)</text>
+  </g>
+
+  <!-- footnote -->
+  <g>
+    <rect x="28" y="516" width="944" height="76" rx="10" fill="#1c1322" stroke="#3a1833" stroke-width="1"/>
+    <text x="46" y="546" fill="#b29cb9" font-size="12.5">Real session, v0.1.0. The verdict colors (green/red) appear when a harness CLI with working auth is on PATH;</text>
+    <text x="46" y="568" fill="#b29cb9" font-size="12.5">here the Claude Code gateway rejected the probe (401/hang) and Codex/ZCode had no CLI &#8212; so the run reports</text>
+    <text x="46" y="590" fill="#b29cb9" font-size="12.5">NOT VERIFIED instead of guessing. Reproduction steps and raw outputs: docs/demo-results.json</text>
+  </g>
+</svg>
