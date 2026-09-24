@@ -1,5 +1,5 @@
 name: demo
-on: { workflow_dispatch: {} } # manual only — committed assets/demo.gif is the source of truth
+on: { workflow_dispatch: {} } # manual only — docs/demo.svg is the committed recording; this workflow can re-render assets/demo.gif on demand
 permissions: { contents: write }
 jobs:
   vhs:

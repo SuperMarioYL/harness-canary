@@ -17,7 +17,7 @@
 
 **harness-canary** 是一条离线命令：向 Claude Code、Codex、ZCode 注入金丝雀指令，对各 harness × 指令文件给出红/绿判定。免费、开源、无账号、无云端、单二进制。
 
-## 为什么
+## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M5 5a5 5 0 0 1 7 0a5 5 0 0 0 7 0v9a5 5 0 0 1 -7 0a5 5 0 0 0 -7 0v-9z" /><path d="M5 21v-7" /></svg> 为什么
 
 2026 年 9 月，一篇被广泛讨论的博文证实：Claude Code 曾只在遥测开启时读取 AGENTS.md——不报错、不告警、不留任何痕迹（[szypowi.cz 的原始分析](https://blog.szypowi.cz/p/claude-code-reads-agents.md-only-when-telemetry-is-on/)）。那个具体的 bug 修复了，但**「指令文件的加载是静默的、有条件的」**没有变：
 
@@ -27,7 +27,7 @@
 
 你写的规则，第一条信号今天要等到坏输出才出现——或者永远不出现。harness-canary 把「读没读到」变成一条机器可判定的检查，在真正开工之前跑完。
 
-## 原理：canary-recall 协议
+## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M20 11a8.1 8.1 0 0 0 -15.5 -2m-.5 -4v4h4" /><path d="M4 13a8.1 8.1 0 0 0 15.5 2m.5 4v-4h-4" /></svg> 原理：canary-recall 协议
 
 整件事只有四步，全部离线：
 
@@ -43,7 +43,7 @@
 
 工具验证的是「**loaded？**」（文件被加载了吗），不是「obeyed？」（规则被遵守了吗）。loaded 是静默失效的那一半——它失败时没有任何输出可看；obeyed 需要逐条规则判定，是刻意留到以后的（见 [能力与边界](#能力与边界)）。
 
-## 架构
+## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M12 4l-8 4l8 4l8 -4l-8 -4" /><path d="M4 12l8 4l8 -4" /><path d="M4 16l8 4l8 -4" /></svg> 架构
 
 单二进制，五个内部包，零服务，零守护进程。所有 harness 专属知识隔离在适配器里；transcript 访问只读。
 
@@ -56,7 +56,7 @@
 - `harness` — Adapter 接口与三个适配器；**「CLI 不在 PATH」是一等公民结果**：桌面版安装（没有 CLI）的 harness 得到显式的 NOT VERIFIED 行，绝不崩溃、绝不假红；
 - `scan` — 纯 marker 子串匹配；`harness` — 判定行装配；`report` — 彩色表格 + JSON。
 
-## 安装
+## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2 -2v-2" /><path d="M7 11l5 5l5 -5" /><path d="M12 4l0 12" /></svg> 安装
 
 需要 Go 1.24+：
 
@@ -66,7 +66,7 @@ go install github.com/SuperMarioYL/harness-canary@latest
 
 或从 [Releases](https://github.com/SuperMarioYL/harness-canary/releases) 下载对应平台的 tar.gz（macOS/Linux，含 `checksums.txt`）。Homebrew formula 在路线图中；v0.1 不支持 Windows。
 
-## 快速开始
+## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 13a8 8 0 0 1 7 7a6 6 0 0 0 3 -5a9 9 0 0 0 6 -8a3 3 0 0 0 -3 -3a9 9 0 0 0 -8 6a6 6 0 0 0 -5 3" /><path d="M7 14a6 6 0 0 0 -3 6a6 6 0 0 0 6 -3" /><path d="M15 9m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /></svg> 快速开始
 
 仓库自带示例输入（`examples/demo-repo`：AGENTS.md、CLAUDE.md、一个 SKILL.md），两分钟跑完第一条命令：
 
@@ -87,7 +87,7 @@ harness-canary run; echo "exit=$?"
 
 在装了 harness CLI（如 `claude`）且登录正常的机器上，你会看到绿/红判定；有红行时退出码为 1。判定列的颜色取决于你机器上的 harness CLI 与其后端登录状态——本仓库录制的真实运行（包括探测后端拒绝认证时工具如何降级）完整记录在 [docs/demo-results.json](docs/demo-results.json)。
 
-## 演示
+## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M15 10l4.553 -2.276a1 1 0 0 1 1.447 .894v6.764a1 1 0 0 1 -1.447 .894l-4.553 -2.276v-4z" /><path d="M3 6m0 2a2 2 0 0 1 2 -2h8a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-8a2 2 0 0 1 -2 -2z" /></svg> 演示
 
 一次真实运行的终端录像（动画 SVG，尊重 reduced-motion）：
 
@@ -114,7 +114,7 @@ Codex        AGENTS.md                         NOT VERIFIED  .codex installed wi
 - **NOT LOADED（红）** — 探测正常完成、transcript 完整可读，但 marker 从未出现：文件被静默跳过；
 - **NOT VERIFIED（黄）** — 无 CLI、探测失败、或 transcript 存储读不完整：没有判定。
 
-## 使用
+## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M8 9l3 3l-3 3" /><path d="M13 15l3 0" /><path d="M3 4m0 2a2 2 0 0 1 2 -2h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2z" /></svg> 使用
 
 ```bash
 harness-canary run [flags]
@@ -144,7 +144,7 @@ harness-canary run [flags]
 }
 ```
 
-## 能力与边界
+## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3.5 5.5l1.5 1.5l2.5 -2.5" /><path d="M3.5 11.5l1.5 1.5l2.5 -2.5" /><path d="M3.5 17.5l1.5 1.5l2.5 -2.5" /><path d="M11 6l9 0" /><path d="M11 12l9 0" /><path d="M11 18l9 0" /></svg> 能力与边界
 
 | Harness | 检测的指令文件 | 探测调用 | Transcript 来源 | 本仓库的验证状态 |
 | --- | --- | --- | --- | --- |
@@ -159,7 +159,7 @@ harness-canary run [flags]
 - 不访问网络（探测进程自身除外），无账号、无遥测、无云端组件；
 - macOS / Linux；不支持 Windows。
 
-## 配置
+## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 10a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M6 4v4" /><path d="M6 12v8" /><path d="M10 16a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M12 4v10" /><path d="M12 18v2" /><path d="M16 7a2 2 0 1 0 4 0a2 2 0 0 0 -4 0" /><path d="M18 4v1" /><path d="M18 9v11" /></svg> 配置
 
 没有配置文件，行为全部由命令行决定。几件值得知道的事：
 
@@ -169,7 +169,7 @@ harness-canary run [flags]
 - **颜色**：非 TTY 输出或设置 `NO_COLOR` 时自动退化为纯文本；
 - **幂等**：对已含金丝雀块的文件不会重复注入（复用已有 marker），连续两次运行结果一致。
 
-## 路线图
+## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13" /><path d="M9 4v13" /><path d="M15 7v13" /></svg> 路线图
 
 - [x] m1 — 备份/注入/还原回路 + `--dry-run` 计划输出（0.1.0）
 - [x] m2 — Claude Code / Codex / ZCode 适配器与逐文件判定（0.1.0）
@@ -178,8 +178,8 @@ harness-canary run [flags]
 - [ ] 更多 harness 适配器（Gemini CLI、Cursor、Aider 等）
 - [ ] 规则级「obeyed?」验证——仅限机器可判定的规则（输出格式、禁用模式、必需步骤）
 
-## License
+## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M15 15m-3 0a3 3 0 1 0 6 0a3 3 0 1 0 -6 0" /><path d="M13 17.5v4.5l2 -1.5l2 1.5v-4.5" /><path d="M10 19h-5a2 2 0 0 1 -2 -2v-10c0 -1.1 .9 -2 2 -2h14a2 2 0 0 1 2 2v10a2 2 0 0 1 -1 1.73" /><path d="M6 9l12 0" /><path d="M6 12l3 0" /><path d="M6 15l2 0" /></svg> License
 
-[MIT](./LICENSE) © 2026 SuperMarioYL
+[MIT](./LICENSE) © 2026 harness-canary contributors
 
-<p align="center"><sub><a href="./LICENSE">MIT</a> © 2026 SuperMarioYL</sub></p>
+<p align="center"><sub><a href="./LICENSE">MIT</a> © 2026 harness-canary contributors</sub></p>
