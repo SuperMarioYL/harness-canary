@@ -1,0 +1,36 @@
+version: 2
+
+project_name: harness-canary
+
+before:
+  hooks:
+    - go mod tidy
+
+builds:
+  - id: harness-canary
+    main: .
+    binary: harness-canary
+    env:
+      - CGO_ENABLED=0
+    goos:
+      - darwin
+      - linux
+    goarch:
+      - amd64
+      - arm64
+
+archives:
+  - id: default
+    formats: ["tar.gz"]
+    name_template: "{{ .ProjectName }}_{{ .Os }}_{{ .Arch }}"
+
+checksum:
+  name_template: "checksums.txt"
+
+changelog:
+  sort: asc
+  filters:
+    exclude:
+      - "^docs:"
+      - "^ci:"
+      - "^chore:"
