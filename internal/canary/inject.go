@@ -19,6 +19,10 @@
 // Injection is idempotent: a file that already contains a canary block (e.g.
 // left over from a crashed run) is left unmodified and its existing marker is
 // reused, so a later probe still expects the right marker.
+//
+// Symlinked instruction files are never written: a link is skipped (and
+// reported as not verified) so a run can neither modify a global config the
+// link resolves to nor replace the link with a regular file.
 package canary
 
 import (
@@ -73,6 +77,7 @@ const (
 	StatusInject  Status = "inject"  // file exists, canary block would be appended
 	StatusPresent Status = "present" // file already contains a canary block
 	StatusMissing Status = "missing" // file does not exist
+	StatusSymlink Status = "symlink" // file is a symlink, left untouched
 )
 
 // Action is what a run actually did to one instruction file.
@@ -82,16 +87,18 @@ const (
 	ActionInjected       Action = "injected"
 	ActionSkippedPresent Action = "skipped: already present"
 	ActionSkippedMissing Action = "skipped: missing"
+	ActionSkippedSymlink Action = "skipped: symlink"
 )
 
 // Entry is one instruction file in a run plan.
 type Entry struct {
-	Path   string // absolute path
-	Rel    string // path relative to the repo root, for display
-	Status Status
-	Marker string // planned marker; for StatusPresent the existing one
-	Rule   string // the canary instruction line; "" unless StatusInject
-	Block  string // exact block that would be appended; "" unless StatusInject
+	Path       string // absolute path
+	Rel        string // path relative to the repo root, for display
+	Status     Status
+	Marker     string // planned marker; for StatusPresent the existing one
+	Rule       string // the canary instruction line; "" unless StatusInject
+	Block      string // exact block that would be appended; "" unless StatusInject
+	LinkTarget string // symlink target; only set for StatusSymlink
 }
 
 // Plan is the detect/inject plan for a set of candidate instruction files.
@@ -112,7 +119,10 @@ type Options struct {
 // absolute) and plans one canary block per existing file. Candidates that do
 // not exist are planned as StatusMissing; files that already carry a canary
 // block are planned as StatusPresent with the existing marker, so a second
-// run never duplicates blocks. The files are not modified — Execute does that.
+// run never duplicates blocks. Symlinks are planned as StatusSymlink and are
+// never touched: injecting through one would write to whatever it resolves to
+// (which can be user-level global config), and renaming over it would replace
+// the link with a regular file. The files are not modified — Execute does that.
 func NewPlan(root string, candidates []string, opts Options) (*Plan, error) {
 	absRoot, err := filepath.Abs(root)
 	if err != nil {
@@ -142,13 +152,22 @@ func NewPlan(root string, candidates []string, opts Options) (*Plan, error) {
 			rel = path
 		}
 
-		info, err := os.Stat(path)
+		// Lstat, not Stat: a symlinked instruction file must be recognised
+		// before anything is written, because writing would replace the link.
+		info, err := os.Lstat(path)
 		if errors.Is(err, fs.ErrNotExist) {
 			p.Entries = append(p.Entries, Entry{Path: path, Rel: rel, Status: StatusMissing})
 			continue
 		}
 		if err != nil {
 			return nil, fmt.Errorf("detect %s: %w", path, err)
+		}
+		if info.Mode()&os.ModeSymlink != 0 {
+			// The target is display-only; an unreadable link still stays
+			// untouched and is reported as not verified.
+			target, _ := os.Readlink(path)
+			p.Entries = append(p.Entries, Entry{Path: path, Rel: rel, Status: StatusSymlink, LinkTarget: target})
+			continue
 		}
 		if info.IsDir() {
 			return nil, fmt.Errorf("detect %s: is a directory, not an instruction file", path)
@@ -181,8 +200,8 @@ func NewPlan(root string, candidates []string, opts Options) (*Plan, error) {
 }
 
 // Execute performs the backup → inject half of the round trip for every
-// injectable entry in the plan. Missing files and files that already contain
-// a canary block are recorded as skipped, not modified.
+// injectable entry in the plan. Missing files, files that already contain a
+// canary block, and symlinks are recorded as skipped, not modified.
 //
 // If Execute returns an error, the returned session is still usable: call
 // Restore to undo any file that was already injected.
@@ -194,6 +213,8 @@ func (p *Plan) Execute() (*Session, error) {
 			s.records = append(s.records, Record{Path: e.Path, Action: ActionSkippedMissing})
 		case StatusPresent:
 			s.records = append(s.records, Record{Path: e.Path, MarkerID: e.Marker, Action: ActionSkippedPresent})
+		case StatusSymlink:
+			s.records = append(s.records, Record{Path: e.Path, Action: ActionSkippedSymlink, Note: symlinkNote(e.LinkTarget)})
 		case StatusInject:
 			rec, err := injectFile(p.BackupDir, e)
 			if err != nil {
@@ -233,6 +254,8 @@ func (p *Plan) WriteText(w io.Writer) error {
 			fmt.Fprintf(&b, "present  %-*s  marker %s (canary block already in file, left unmodified)\n", width, e.Rel, e.Marker)
 		case StatusMissing:
 			fmt.Fprintf(&b, "missing  %-*s  (nothing to verify)\n", width, e.Rel)
+		case StatusSymlink:
+			fmt.Fprintf(&b, "symlink  %-*s  -> %s (left untouched, not verified)\n", width, e.Rel, linkTarget(e.LinkTarget))
 		}
 	}
 	_, err := io.WriteString(w, b.String())
@@ -242,10 +265,25 @@ func (p *Plan) WriteText(w io.Writer) error {
 // Record is the outcome of executing the plan for one instruction file.
 type Record struct {
 	Path       string      // absolute path of the instruction file
-	MarkerID   string      // marker a probe must expect; "" for missing files
+	MarkerID   string      // marker a probe must expect; "" for missing files and symlinks
 	Action     Action      // what the run did to the file
 	BackupPath string      // backup holding the original bytes; "" unless injected
 	Mode       os.FileMode // file mode preserved across restore
+	Note       string      // why no marker exists (symlink); "" otherwise
+}
+
+// symlinkNote explains, in the report, why a symlinked instruction file got no
+// verdict: the run deliberately never wrote through or over the link.
+func symlinkNote(target string) string {
+	return fmt.Sprintf("symlinked instruction file left untouched (-> %s); not verified", linkTarget(target))
+}
+
+// linkTarget renders a link target for display, tolerating an unreadable one.
+func linkTarget(target string) string {
+	if target == "" {
+		return "?"
+	}
+	return target
 }
 
 // Session owns the restore half of the round trip: which files were modified

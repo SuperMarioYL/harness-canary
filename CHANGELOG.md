@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.2.0] - 2026-11-05
+
+### Fixed
+
+- A symlinked instruction file (`CLAUDE.md` → `AGENTS.md`) is no longer replaced by a regular copy during a run. Links are left untouched and reported as `NOT VERIFIED`, so a run can neither write to the global config a link resolves to nor change the repository's file type; `--dry-run` prints the decision as a `symlink` line.
+- `--json` always emits `rows` as an array. A run that assembled no verdicts used to emit `"rows": null`, which broke `jq '.rows[]'` in a repository with no instruction files yet.
+
+### Added
+
+- `--version`, backed by a single `Version` constant, plus a lockstep test asserting that constant, `VERSION`, and the newest CHANGELOG entry agree — so no version surface can drift unnoticed.
+
 ## [0.1.0] - 2026-09-24
 
 ### Added
@@ -13,4 +24,5 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Harness adapters for Claude Code, Codex, and ZCode: headless one-shot probe tasks, transcript parsing (JSONL for Claude Code/Codex, read-only SQLite for ZCode main sessions), and per-file marker-recall verdicts with a first-class binary-absent "not verified" outcome.
 - Red/green verdict table for TTY plus `--json` output, zh/en READMEs, demo recording, and launch kit.
 
+[0.2.0]: https://github.com/SuperMarioYL/harness-canary/releases/tag/v0.2.0
 [0.1.0]: https://github.com/SuperMarioYL/harness-canary/releases/tag/v0.1.0

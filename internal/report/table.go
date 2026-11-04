@@ -55,8 +55,13 @@ func (r Report) AnyRed() bool {
 	return false
 }
 
-// WriteJSON writes the report as indented JSON with a trailing newline.
+// WriteJSON writes the report as indented JSON with a trailing newline. Rows is
+// always an array: a run that assembled no verdicts emits an empty list, so a
+// consumer can iterate the field unconditionally.
 func (r Report) WriteJSON(w io.Writer) error {
+	if r.Rows == nil {
+		r.Rows = []Row{}
+	}
 	enc, err := json.MarshalIndent(r, "", "  ")
 	if err != nil {
 		return err

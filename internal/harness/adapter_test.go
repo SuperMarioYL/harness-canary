@@ -130,6 +130,28 @@ func TestEvaluateVerdicts(t *testing.T) {
 	}
 }
 
+// TestEvaluateSymlinkRecordIsExplicitlyNotVerified keeps a skipped symlink
+// visible in the report: it has no marker, but a record note must still turn
+// into a not-verified row instead of silently disappearing.
+func TestEvaluateSymlinkRecordIsExplicitlyNotVerified(t *testing.T) {
+	root := t.TempDir()
+	note := "symlinked instruction file left untouched (-> AGENTS.md); not verified"
+	records := []canary.Record{
+		{Path: filepath.Join(root, "CLAUDE.md"), Action: canary.ActionSkippedSymlink, Note: note},
+	}
+
+	rows := Evaluate(root, "Codex", true, "", records, Recall{Complete: true})
+	if len(rows) != 1 {
+		t.Fatalf("got %d rows, want 1: %+v", len(rows), rows)
+	}
+	if rows[0].Status != report.StatusNotVerified || rows[0].Note != note {
+		t.Errorf("row = %+v, want not-verified with the symlink note", rows[0])
+	}
+	if rows[0].File != "CLAUDE.md" {
+		t.Errorf("row file = %q, want CLAUDE.md", rows[0].File)
+	}
+}
+
 func TestDetectInstallStates(t *testing.T) {
 	home := withFakeHome(t)
 	emptyBin := t.TempDir() // nothing on PATH

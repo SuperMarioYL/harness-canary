@@ -194,8 +194,10 @@ func hasGlobMeta(pattern string) bool {
 }
 
 // Evaluate renders one harness's verdict rows from the run's canary records
-// and the harness's transcript recall: one row per injectable file (records
-// without a marker — missing files — are skipped).
+// and the harness's transcript recall: one row per injectable file. Records
+// without a marker and without a note are missing files and are skipped; a
+// record without a marker but with a note (a symlink the run refused to touch)
+// becomes an explicit not-verified row, never a silently dropped file.
 //
 // verified must be true only when the probe ran AND the recall is
 // trustworthy (recall.Complete, no scan error). When verified is false every
@@ -210,7 +212,7 @@ func Evaluate(root, title string, verified bool, note string, records []canary.R
 	}
 	var rows []report.Row
 	for _, rec := range records {
-		if rec.MarkerID == "" {
+		if rec.MarkerID == "" && rec.Note == "" {
 			continue // missing file: nothing to verify
 		}
 		rel, err := filepath.Rel(root, rec.Path)
@@ -219,6 +221,9 @@ func Evaluate(root, title string, verified bool, note string, records []canary.R
 		}
 		row := report.Row{Harness: title, File: rel}
 		switch {
+		case rec.MarkerID == "":
+			row.Status = report.StatusNotVerified
+			row.Note = rec.Note
 		case !verified:
 			row.Status = report.StatusNotVerified
 			row.Note = note

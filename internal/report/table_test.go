@@ -21,6 +21,27 @@ func TestAnyRed(t *testing.T) {
 	}
 }
 
+// TestWriteJSONEmptyRowsIsArray pins the documented --json shape: rows is
+// always an array, so consumers can iterate it on a run that detected nothing.
+func TestWriteJSONEmptyRowsIsArray(t *testing.T) {
+	var buf bytes.Buffer
+	if err := (Report{Root: "/empty"}).WriteJSON(&buf); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(buf.String(), `"rows": []`) {
+		t.Errorf("empty report should emit an empty rows array, got:\n%s", buf.String())
+	}
+	var got struct {
+		Rows []Row `json:"rows"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &got); err != nil {
+		t.Fatalf("output is not valid JSON: %v\n%s", err, buf.String())
+	}
+	if got.Rows == nil {
+		t.Error("rows decoded to nil, want an empty list")
+	}
+}
+
 func TestWriteJSON(t *testing.T) {
 	r := Report{
 		Root: "/repo",

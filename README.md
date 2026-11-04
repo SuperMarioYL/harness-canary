@@ -118,13 +118,15 @@ Codex        AGENTS.md                         NOT VERIFIED  .codex installed wi
 
 ```bash
 harness-canary run [flags]
+harness-canary --version
 ```
 
 | Flag | 作用 |
 | --- | --- |
 | `--dry-run` | 只打印检测/注入计划（每份文件、marker、确切的金丝雀块），不碰任何文件 |
-| `--json` | 以 JSON 输出判定表（供脚本消费；结构见下） |
+| `--json` | 以 JSON 输出判定表（供脚本消费；结构见下；没有判定行时 `rows` 是空数组） |
 | `--harness <name>` | 只验证一个 harness：`claudecode`、`codex`、`zcode` |
+| `--version` | 打印版本；与 `VERSION`、`CHANGELOG` 同源 |
 
 退出码：`0` 无红行（绿或黄）；`1` 有红行（可直接用于脚本判断）；`2` 用法或运行错误。
 
@@ -155,7 +157,7 @@ harness-canary run [flags]
 边界，刻意为之：
 
 - 只验证「loaded？」——红 = 被静默跳过；不验证规则是否被遵守，不给任何自动修复或配置改写建议；
-- 只注入仓库本地的指令文件，不动用户级全局配置；
+- 只注入仓库本地的指令文件，不动用户级全局配置；**符号链接（如 `CLAUDE.md -> AGENTS.md`）一律不动**：既不顺着链接改到它指向的文件，也不用普通文件顶替链接，该行报 NOT VERIFIED（`--dry-run` 里显示为 `symlink`）；
 - 不访问网络（探测进程自身除外），无账号、无遥测、无云端组件；
 - macOS / Linux；不支持 Windows。
 
@@ -167,7 +169,8 @@ harness-canary run [flags]
 - **中断安全**：SIGINT/SIGTERM 会触发与正常路径相同的还原（有子进程级测试守护）；
 - **探测超时**：每个 harness 120 秒；探测进程 stdin 为空，交互式提示不会挂住运行；
 - **颜色**：非 TTY 输出或设置 `NO_COLOR` 时自动退化为纯文本；
-- **幂等**：对已含金丝雀块的文件不会重复注入（复用已有 marker），连续两次运行结果一致。
+- **幂等**：对已含金丝雀块的文件不会重复注入（复用已有 marker），连续两次运行结果一致；
+- **符号链接**：候选文件是符号链接时跳过，不注入、不备份、不改写，判定列报 NOT VERIFIED 并注明链接目标。
 
 ## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13" /><path d="M9 4v13" /><path d="M15 7v13" /></svg> 路线图
 

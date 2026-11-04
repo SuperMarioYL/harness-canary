@@ -32,8 +32,9 @@ func Execute() {
 
 func newRootCmd() *cobra.Command {
 	root := &cobra.Command{
-		Use:   "harness-canary",
-		Short: "Prove which instruction files your coding agent actually loads",
+		Use:     "harness-canary",
+		Short:   "Prove which instruction files your coding agent actually loads",
+		Version: Version,
 		Long: `harness-canary verifies that coding-agent harnesses (Claude Code, Codex,
 ZCode) actually load the instruction files you wrote for them.
 

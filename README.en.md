@@ -118,13 +118,15 @@ Codex        AGENTS.md                         NOT VERIFIED  .codex installed wi
 
 ```bash
 harness-canary run [flags]
+harness-canary --version
 ```
 
 | Flag | Effect |
 | --- | --- |
 | `--dry-run` | Print the detect/inject plan (each file, marker, and the exact canary block) without touching anything |
-| `--json` | Write the verdict as JSON (for scripting; shape below) |
+| `--json` | Write the verdict as JSON (for scripting; shape below; `rows` is an empty array when there are no verdicts) |
 | `--harness <name>` | Verify one harness only: `claudecode`, `codex`, `zcode` |
+| `--version` | Print the version — the same source as `VERSION` and the CHANGELOG |
 
 Exit codes: `0` no red row (green or yellow); `1` at least one red row (script-friendly); `2` usage or runtime error.
 
@@ -155,7 +157,7 @@ Exit codes: `0` no red row (green or yellow); `1` at least one red row (script-f
 Boundaries, on purpose:
 
 - verifies "loaded?" only — red means silently skipped; it does not verify rule obedience and offers no auto-fix or config-rewriting advice;
-- injects only repo-local instruction files; user-level global configs are never touched;
+- injects only repo-local instruction files; user-level global configs are never touched; **symlinks (`CLAUDE.md -> AGENTS.md`) are never touched either** — a link is not followed and not replaced by a regular file, and its row is reported NOT VERIFIED (`--dry-run` shows it as `symlink`);
 - no network access beyond the probe processes themselves; no account, no telemetry, no cloud component;
 - macOS / Linux; Windows is not supported.
 
@@ -167,7 +169,8 @@ There is no config file — behavior is entirely on the command line. Things wor
 - **Interrupt safety**: SIGINT/SIGTERM trigger the same restore as the normal path (guarded by a subprocess test);
 - **Probe timeout**: 120 seconds per harness; the probe process gets an empty stdin, so interactive prompts cannot hang a run;
 - **Color**: plain text automatically on non-TTY output or when `NO_COLOR` is set;
-- **Idempotent**: files that already contain a canary block are never double-injected (the existing marker is reused); consecutive runs agree.
+- **Idempotent**: files that already contain a canary block are never double-injected (the existing marker is reused); consecutive runs agree;
+- **Symlinks**: a candidate that is a symlink is skipped — never injected, backed up or rewritten — and its verdict row is NOT VERIFIED with the link target in the note.
 
 ## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13" /><path d="M9 4v13" /><path d="M15 7v13" /></svg> Roadmap
 

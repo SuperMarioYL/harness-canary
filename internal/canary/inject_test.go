@@ -366,3 +366,79 @@ func TestPlanRejectsDirectoryCandidate(t *testing.T) {
 		t.Fatal("expected an error for a directory candidate")
 	}
 }
+
+// TestSymlinkedCandidateIsSkippedAndLinkSurvives pins the symlink contract: a
+// symlinked instruction file is never written through or over, so the link
+// still exists after Execute and after Restore. Regression for writeFileAtomic
+// renaming a temp file over the link, which replaced CLAUDE.md -> AGENTS.md
+// with a regular copy and left the repository typechanged.
+func TestSymlinkedCandidateIsSkippedAndLinkSurvives(t *testing.T) {
+	agents := "# Agent rules\n"
+	root := writeRepo(t, map[string]string{"AGENTS.md": agents})
+	link := filepath.Join(root, "CLAUDE.md")
+	if err := os.Symlink("AGENTS.md", link); err != nil {
+		t.Skipf("symlinks unavailable: %v", err)
+	}
+
+	plan, err := NewPlan(root, []string{"CLAUDE.md", "AGENTS.md"}, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(plan.Entries) != 2 {
+		t.Fatalf("got %d entries, want 2", len(plan.Entries))
+	}
+	if e := plan.Entries[0]; e.Status != StatusSymlink || e.LinkTarget != "AGENTS.md" {
+		t.Fatalf("symlink entry = %+v, want StatusSymlink with target AGENTS.md", e)
+	}
+	if e := plan.Entries[1]; e.Status != StatusInject {
+		t.Fatalf("target entry status = %q, want %q", e.Status, StatusInject)
+	}
+
+	var out bytes.Buffer
+	if err := plan.WriteText(&out); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "symlink") || !strings.Contains(out.String(), "AGENTS.md") {
+		t.Errorf("dry-run plan does not explain the skipped symlink:\n%s", out.String())
+	}
+
+	session, err := plan.Execute()
+	if err != nil {
+		t.Fatal(err)
+	}
+	recs := session.Records()
+	if recs[0].Action != ActionSkippedSymlink {
+		t.Errorf("symlink action = %q, want %q", recs[0].Action, ActionSkippedSymlink)
+	}
+	if recs[0].MarkerID != "" || recs[0].BackupPath != "" {
+		t.Errorf("symlinked file got a marker or backup: %+v", recs[0])
+	}
+	if recs[0].Note == "" {
+		t.Error("skipped symlink has no note explaining the not-verified row")
+	}
+
+	info, err := os.Lstat(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Fatal("Execute replaced the symlink with a regular file")
+	}
+
+	if err := session.Restore(); err != nil {
+		t.Fatal(err)
+	}
+	info, err = os.Lstat(link)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if info.Mode()&os.ModeSymlink == 0 {
+		t.Fatal("Restore replaced the symlink with a regular file")
+	}
+	if target, err := os.Readlink(link); err != nil || target != "AGENTS.md" {
+		t.Errorf("link target = %q (err %v), want AGENTS.md", target, err)
+	}
+	if got := read(t, filepath.Join(root, "AGENTS.md")); got != agents {
+		t.Errorf("target after restore = %q, want %q", got, agents)
+	}
+}
