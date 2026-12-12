@@ -64,7 +64,7 @@
 go install github.com/SuperMarioYL/harness-canary@latest
 ```
 
-或从 [Releases](https://github.com/SuperMarioYL/harness-canary/releases) 下载对应平台的 tar.gz（macOS/Linux，含 `checksums.txt`）。Homebrew formula 在路线图中；v0.1 不支持 Windows。
+或从 [Releases](https://github.com/SuperMarioYL/harness-canary/releases) 下载对应平台的 tar.gz（macOS/Linux，含 `checksums.txt`）。Homebrew formula 在路线图中；当前不支持 Windows。
 
 ## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M4 13a8 8 0 0 1 7 7a6 6 0 0 0 3 -5a9 9 0 0 0 6 -8a3 3 0 0 0 -3 -3a9 9 0 0 0 -8 6a6 6 0 0 0 -5 3" /><path d="M7 14a6 6 0 0 0 -3 6a6 6 0 0 0 6 -3" /><path d="M15 9m-1 0a1 1 0 1 0 2 0a1 1 0 1 0 -2 0" /></svg> 快速开始
 

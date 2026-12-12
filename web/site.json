@@ -8,6 +8,12 @@
     "toggle": true
   },
   "palette": "auto",
+  "meta": {
+    "content_version": "v0.3.0",
+    "source_version": "v0.3.0",
+    "visual_style": "neon-particle",
+    "demo_source": "docs/demo-results.json"
+  },
   "hero": {
     "eyebrow": {
       "zh": "开工前的指令加载检查",
@@ -57,8 +63,8 @@
         "en": "Offline, interrupt-safe, byte-identical restore"
       },
       "body": {
-        "zh": "单二进制，零服务、零守护进程；backup → inject → restore 原子写入，SIGINT/SIGTERM 触发同样的还原，运行前后 shasum 一致。",
-        "en": "Single binary, zero services or daemons; backup → inject → restore with atomic writes, SIGINT/SIGTERM triggers the same restore, and shasum matches before and after."
+        "zh": "单二进制，零服务、零守护进程；backup → inject → restore 原子写入，SIGINT/SIGTERM/SIGHUP 触发同一套还原（注入前就已挂好），运行前后 shasum 一致。",
+        "en": "Single binary, zero services or daemons; backup → inject → restore with atomic writes. SIGINT/SIGTERM/SIGHUP trigger the same restore, armed before injection starts, and shasum matches before and after."
       },
       "chips": ["--dry-run plans without touching files"]
     }
@@ -177,8 +183,8 @@
           "en": "Behavioral details"
         },
         "body": {
-          "zh": "运行期间原文件存放在 <repo>/.harness-canary/backup/，还原后自动删除；探测超时每个 harness 120 秒、stdin 为空，交互式提示不会挂住运行；非 TTY 输出或 NO_COLOR 自动退化为纯文本；幂等——对已含金丝雀块的文件不重复注入，连续两次运行结果一致。",
-          "en": "Originals live in <repo>/.harness-canary/backup/ during the run and are deleted after restore; probes time out after 120 s per harness with empty stdin, so interactive prompts never hang the run; non-TTY output or NO_COLOR degrades to plain text; idempotent — files already carrying a canary block are not re-injected, and two consecutive runs agree."
+          "zh": "运行期间原文件存放在 <repo>/.harness-canary/backup/，还原后自动删除；探测超时每个 harness 120 秒、stdin 为空，交互式提示不会挂住运行；非 TTY 输出或 NO_COLOR 自动退化为纯文本；已含金丝雀块的文件不会重复注入——若同时留下确定性备份，视为上次运行被中断的残留：还原原始内容、删除备份，本次对该文件报 NOT VERIFIED，需重跑一次才有判定。符号链接（含经由指向仓库外的中间链接到达的文件）一律不动、不改写，该行报 NOT VERIFIED。",
+          "en": "Originals live in <repo>/.harness-canary/backup/ during the run and are deleted after restore; probes time out after 120 s per harness with empty stdin, so interactive prompts never hang the run; non-TTY output or NO_COLOR degrades to plain text; files already carrying a canary block are not re-injected — when its deterministic backup is also present, the block is treated as residue from an interrupted run: the saved original is restored, the backup removed, and this run reports the file NOT VERIFIED with a rerun needed for a verdict. Symlinks — including a file reached through an intermediate link that resolves outside the repository — are left untouched and reported NOT VERIFIED."
         },
         "code": "harness-canary run --dry-run\nharness-canary run --json --harness claudecode"
       }
