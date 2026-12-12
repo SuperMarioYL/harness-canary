@@ -283,14 +283,25 @@ func abbreviateHome(p string) string {
 	return p
 }
 
+// probeWaitDelay bounds how long Wait may block on stdout/stderr pipes after
+// the direct child has exited or been killed. A harness CLI can leave a
+// descendant (sandbox or daemon helper) holding the pipe write end; without
+// this bound Wait would outlive ProbeTimeout for as long as that descendant
+// lives.
+const probeWaitDelay = 5 * time.Second
+
 // runProbeCmd executes one headless CLI probe in dir with a hard timeout,
 // capturing the tail of the combined output. Stdin is /dev/null so an
-// interactive prompt can never hang the run.
+// interactive prompt can never hang the run. WaitDelay keeps inherited pipes
+// from extending the run past the deadline; an expired context or an
+// abandoned pipe set is reported with the same timeout error, never as a
+// successful probe.
 func runProbeCmd(bin string, args []string, dir string, timeout time.Duration) (output string, duration time.Duration, err error) {
 	ctx, cancel := context.WithTimeout(context.Background(), timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, bin, args...)
 	cmd.Dir = dir
+	cmd.WaitDelay = probeWaitDelay
 	tail := &tailBuffer{limit: 16 << 10}
 	cmd.Stdout = tail
 	cmd.Stderr = tail
@@ -299,17 +310,20 @@ func runProbeCmd(bin string, args []string, dir string, timeout time.Duration) (
 	runErr := cmd.Run()
 	duration = time.Since(start)
 	out := tail.String()
-	if runErr != nil {
+	if runErr == nil {
 		if ctx.Err() != nil {
 			return out, duration, fmt.Errorf("probe timed out after %s", timeout)
 		}
-		var exitErr *exec.ExitError
-		if errors.As(runErr, &exitErr) {
-			return out, duration, fmt.Errorf("probe exited with %v; output: %s", exitErr, out)
-		}
-		return out, duration, fmt.Errorf("run %s: %w", bin, runErr)
+		return out, duration, nil
 	}
-	return out, duration, nil
+	if ctx.Err() != nil || errors.Is(runErr, exec.ErrWaitDelay) {
+		return out, duration, fmt.Errorf("probe timed out after %s", timeout)
+	}
+	var exitErr *exec.ExitError
+	if errors.As(runErr, &exitErr) {
+		return out, duration, fmt.Errorf("probe exited with %v; output: %s", exitErr, out)
+	}
+	return out, duration, fmt.Errorf("run %s: %w", bin, runErr)
 }
 
 // tailBuffer keeps only the last limit bytes of everything written to it.
@@ -399,7 +413,10 @@ func recentJSONLFiles(root string, since time.Time, match func(d fs.DirEntry) bo
 // referencing hits as "<path>:<line>". It stops as soon as every marker has
 // at least one hit — markers are fresh per run, so the newest files decide
 // the verdict and a full multi-gigabyte store is never read when a green is
-// already proven. Read errors on individual files are recorded as notes.
+// already proven. A read error on an individual file is recorded as a note
+// and clears Complete: the store was not read end to end, so an absent marker
+// must degrade to not-verified instead of a trusted red. The early stop is
+// safe either way — every marker is already proven, so no red is at risk.
 func scanJSONLFiles(rec *Recall, files []string, markers []string) {
 	found := make(map[string]bool, len(markers))
 	for _, m := range markers {
@@ -421,6 +438,7 @@ func scanJSONLFiles(rec *Recall, files []string, markers []string) {
 		evidence, err := scanJSONLFile(path, markers)
 		if err != nil {
 			rec.Notes = append(rec.Notes, fmt.Sprintf("cannot scan %s: %v", abbreviateHome(path), err))
+			rec.Complete = false
 			continue
 		}
 		rec.Evidence = append(rec.Evidence, evidence...)

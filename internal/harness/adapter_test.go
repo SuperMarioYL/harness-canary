@@ -303,3 +303,234 @@ func TestUserHomeDirErrorDegrades(t *testing.T) {
 		t.Errorf("home error should leave paths alone, got %q", got)
 	}
 }
+
+// hasNote reports whether any note contains substr.
+func hasNote(notes []string, substr string) bool {
+	for _, note := range notes {
+		if strings.Contains(note, substr) {
+			return true
+		}
+	}
+	return false
+}
+
+// hasEvidence reports whether marker was recalled.
+func hasEvidence(evs []scan.Evidence, marker string) bool {
+	for _, ev := range evs {
+		if ev.Marker == marker {
+			return true
+		}
+	}
+	return false
+}
+
+// TestClaudeTranscriptReadErrorIsIncomplete pins the never-a-false-red rule:
+// a session that lists but cannot be read end to end leaves the store
+// incomplete, so an absent marker becomes NOT VERIFIED (with the read-error
+// note kept), not a trusted NOT LOADED. The control changes only the second
+// session's read permission.
+func TestClaudeTranscriptReadErrorIsIncomplete(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("running as root: mode 000 does not deny reads")
+	}
+	root := t.TempDir()
+	home := withFakeHome(t)
+	projectDir := filepath.Join(home, ".claude", "projects", encodeClaudeProjectPath(root))
+	if err := os.MkdirAll(projectDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	const hit, miss = "HCANARY-feed0001", "HCANARY-feed0002"
+	if err := os.WriteFile(filepath.Join(projectDir, "session-1.jsonl"),
+		[]byte("assistant: "+hit+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	unreadable := filepath.Join(projectDir, "session-2.jsonl")
+	if err := os.WriteFile(unreadable, []byte("assistant: unrelated reply\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(unreadable, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(unreadable, 0o644) })
+
+	adapter := NewClaudeCode(root)
+	recall, err := adapter.ParseTranscript([]string{hit, miss}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recall.Complete {
+		t.Fatalf("unreadable session must leave the store incomplete: %+v", recall)
+	}
+	if !hasNote(recall.Notes, "cannot scan") {
+		t.Errorf("notes = %v, want a cannot-scan diagnostic", recall.Notes)
+	}
+	if !hasEvidence(recall.Evidence, hit) {
+		t.Errorf("readable session evidence lost: %+v", recall.Evidence)
+	}
+	records := []canary.Record{{Path: filepath.Join(root, "AGENTS.md"), MarkerID: miss}}
+	note := "transcript store incomplete: " + strings.Join(recall.Notes, "; ")
+	rows := Evaluate(root, "Claude Code", recall.Complete, note, records, recall)
+	if len(rows) != 1 || rows[0].Status != report.StatusNotVerified {
+		t.Fatalf("rows = %+v, want one NOT VERIFIED row (never a trusted red)", rows)
+	}
+
+	// Control: the same fixture with the second session readable and
+	// marker-free is a fully read store, so the absent marker is a red.
+	if err := os.Chmod(unreadable, 0o644); err != nil {
+		t.Fatal(err)
+	}
+	recall, err = adapter.ParseTranscript([]string{hit, miss}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !recall.Complete {
+		t.Fatalf("fully readable store must be complete: %+v", recall)
+	}
+	rows = Evaluate(root, "Claude Code", recall.Complete, "", records, recall)
+	if len(rows) != 1 || rows[0].Status != report.StatusNotLoaded {
+		t.Fatalf("control rows = %+v, want one NOT LOADED red", rows)
+	}
+}
+
+// TestCodexTranscriptReadErrorIsNotVerified is the Codex equivalent: an
+// unreadable rollout file leaves the store incomplete and the row NOT
+// VERIFIED instead of a false red.
+func TestCodexTranscriptReadErrorIsNotVerified(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("running as root: mode 000 does not deny reads")
+	}
+	root := t.TempDir()
+	home := withFakeHome(t)
+	sessions := filepath.Join(home, ".codex", "sessions", "2026", "12", "13")
+	if err := os.MkdirAll(sessions, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	rollout := filepath.Join(sessions, "rollout-unreadable.jsonl")
+	if err := os.WriteFile(rollout, []byte("assistant: unrelated reply\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(rollout, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(rollout, 0o644) })
+
+	const miss = "HCANARY-feed0003"
+	recall, err := NewCodex(root).ParseTranscript([]string{miss}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recall.Complete || !hasNote(recall.Notes, "cannot scan") {
+		t.Fatalf("unreadable rollout should be incomplete with a note: %+v", recall)
+	}
+	records := []canary.Record{{Path: filepath.Join(root, "AGENTS.md"), MarkerID: miss}}
+	note := "transcript store incomplete: " + strings.Join(recall.Notes, "; ")
+	rows := Evaluate(root, "Codex", recall.Complete, note, records, recall)
+	if len(rows) != 1 || rows[0].Status != report.StatusNotVerified {
+		t.Fatalf("rows = %+v, want one NOT VERIFIED row", rows)
+	}
+}
+
+// TestTranscriptUnreadableStoreDirIsNotVerified pins the existing walk-error
+// path: a store directory that cannot be read at all stays incomplete and
+// never produces a trusted red.
+func TestTranscriptUnreadableStoreDirIsNotVerified(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("running as root: mode 000 does not deny reads")
+	}
+	root := t.TempDir()
+	home := withFakeHome(t)
+	store := filepath.Join(home, ".codex", "sessions")
+	if err := os.MkdirAll(store, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(store, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(store, 0o755) })
+
+	const miss = "HCANARY-feed0004"
+	recall, err := NewCodex(root).ParseTranscript([]string{miss}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recall.Complete || len(recall.Notes) == 0 {
+		t.Fatalf("unreadable store dir should be incomplete with notes: %+v", recall)
+	}
+	records := []canary.Record{{Path: filepath.Join(root, "AGENTS.md"), MarkerID: miss}}
+	note := "transcript store incomplete: " + strings.Join(recall.Notes, "; ")
+	rows := Evaluate(root, "Codex", recall.Complete, note, records, recall)
+	if len(rows) != 1 || rows[0].Status != report.StatusNotVerified {
+		t.Fatalf("rows = %+v, want one NOT VERIFIED row", rows)
+	}
+}
+
+// TestRunProbeCmdBoundsInheritedPipe covers the descendant that outlives the
+// probe while holding stdout/stderr: WaitDelay abandons the pipes and the run
+// must report the existing timeout error, never a nil success.
+func TestRunProbeCmdBoundsInheritedPipe(t *testing.T) {
+	if _, err := os.Stat("/bin/sh"); err != nil {
+		t.Skip("/bin/sh unavailable")
+	}
+	output, duration, err := runProbeCmd("/bin/sh", []string{"-c", "( sleep 60 ) &"},
+		t.TempDir(), 300*time.Millisecond)
+	if err == nil {
+		t.Fatalf("inherited pipe returned nil error (output %q)", output)
+	}
+	if !strings.Contains(err.Error(), "probe timed out after 300ms") {
+		t.Errorf("error = %v, want the existing timeout text", err)
+	}
+	if duration > 6*time.Second {
+		t.Errorf("probe returned after %s, want at most the deadline plus WaitDelay", duration)
+	}
+}
+
+// TestRunProbeCmdKillsAtDeadline keeps the direct-child timeout contract.
+func TestRunProbeCmdKillsAtDeadline(t *testing.T) {
+	if _, err := os.Stat("/bin/sh"); err != nil {
+		t.Skip("/bin/sh unavailable")
+	}
+	_, duration, err := runProbeCmd("/bin/sh", []string{"-c", "sleep 10"},
+		t.TempDir(), 300*time.Millisecond)
+	if err == nil || !strings.Contains(err.Error(), "probe timed out after 300ms") {
+		t.Fatalf("err = %v, want the existing timeout text", err)
+	}
+	if duration > 3*time.Second {
+		t.Errorf("probe returned after %s, want roughly the 300ms budget", duration)
+	}
+}
+
+// TestRunProbeCmdDetachedHelperDoesNotExtendRun is the control: a background
+// helper detached from stdout/stderr does not hold the run open.
+func TestRunProbeCmdDetachedHelperDoesNotExtendRun(t *testing.T) {
+	if _, err := os.Stat("/bin/sh"); err != nil {
+		t.Skip("/bin/sh unavailable")
+	}
+	output, duration, err := runProbeCmd("/bin/sh",
+		[]string{"-c", "echo ok; ( sleep 60 ) >/dev/null 2>&1 &"},
+		t.TempDir(), 300*time.Millisecond)
+	if err != nil {
+		t.Fatalf("detached helper should not fail the probe: %v", err)
+	}
+	if !strings.Contains(output, "ok") {
+		t.Errorf("output = %q, want the captured echo", output)
+	}
+	if duration > 3*time.Second {
+		t.Errorf("probe returned after %s, want promptly", duration)
+	}
+}
+
+// TestRunProbeCmdSuccessWithinBudget keeps the ordinary success path: a CLI
+// that exits before the deadline returns nil with its captured output.
+func TestRunProbeCmdSuccessWithinBudget(t *testing.T) {
+	if _, err := os.Stat("/bin/sh"); err != nil {
+		t.Skip("/bin/sh unavailable")
+	}
+	output, _, err := runProbeCmd("/bin/sh", []string{"-c", "echo hello"},
+		t.TempDir(), 5*time.Second)
+	if err != nil {
+		t.Fatalf("probe failed: %v", err)
+	}
+	if !strings.Contains(output, "hello") {
+		t.Errorf("output = %q, want captured stdout", output)
+	}
+}

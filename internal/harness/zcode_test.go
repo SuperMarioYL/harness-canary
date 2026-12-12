@@ -251,3 +251,70 @@ func homeDir(t *testing.T) string {
 	}
 	return home
 }
+
+// TestZCodeFallbackUnreadableAgentsIsIncomplete pins that a readable fallback
+// source cannot mask an unreadable sibling: the agents directory lists but
+// cannot be read, so the store is incomplete even though the rollout proves
+// the marker.
+func TestZCodeFallbackUnreadableAgentsIsIncomplete(t *testing.T) {
+	if os.Geteuid() == 0 {
+		t.Skip("running as root: mode 000 does not deny reads")
+	}
+	home := withFakeHome(t)
+	agents := filepath.Join(home, ".zcode", "cli", "agents")
+	if err := os.MkdirAll(agents, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(agents, 0o000); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(agents, 0o755) })
+
+	rollout := filepath.Join(home, ".zcode", "cli", "rollout")
+	if err := os.MkdirAll(rollout, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rollout, "model-io-sess_x.jsonl"),
+		[]byte("context "+fixtureMarkerWAL+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	recall, err := NewZCode(t.TempDir()).ParseTranscript([]string{fixtureMarkerWAL}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if recall.Complete {
+		t.Fatalf("unreadable agents dir must not be masked by a readable rollout: %+v", recall)
+	}
+	if !hasNote(recall.Notes, "cannot read") {
+		t.Errorf("notes = %v, want a read-error diagnostic", recall.Notes)
+	}
+	if !hasEvidence(recall.Evidence, fixtureMarkerWAL) {
+		t.Errorf("readable rollout evidence lost: %+v", recall.Evidence)
+	}
+}
+
+// TestZCodeFallbackAbsentAgentsIsComplete is the control: an absent fallback
+// directory is benign when the other source is readable through EOF.
+func TestZCodeFallbackAbsentAgentsIsComplete(t *testing.T) {
+	home := withFakeHome(t)
+	rollout := filepath.Join(home, ".zcode", "cli", "rollout")
+	if err := os.MkdirAll(rollout, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(rollout, "model-io-sess_x.jsonl"),
+		[]byte("context "+fixtureMarkerWAL+"\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+
+	recall, err := NewZCode(t.TempDir()).ParseTranscript([]string{fixtureMarkerWAL}, time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !recall.Complete {
+		t.Fatalf("absent agents dir with a readable rollout should be complete: %+v", recall)
+	}
+	if !hasEvidence(recall.Evidence, fixtureMarkerWAL) {
+		t.Errorf("rollout marker not recalled: %+v", recall.Evidence)
+	}
+}

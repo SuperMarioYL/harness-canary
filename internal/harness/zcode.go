@@ -84,24 +84,40 @@ func (z *ZCode) ParseTranscript(markers []string, since time.Time) (Recall, erro
 	rec.Notes = append(rec.Notes, fmt.Sprintf("sqlite store unavailable: %v", err))
 
 	// Fallback sources only (plan §4): subagent transcripts and model-io dumps.
+	agentsDir := filepath.Join(home, ".zcode", "cli", "agents")
+	rolloutDir := filepath.Join(home, ".zcode", "cli", "rollout")
 	agents, notes, okAgents := recentJSONLFiles(
-		filepath.Join(home, ".zcode", "cli", "agents"), since,
+		agentsDir, since,
 		func(d fs.DirEntry) bool { return d.Name() == "transcript.jsonl" })
 	rec.Notes = append(rec.Notes, notes...)
 	rollout, notes, okRollout := recentJSONLFiles(
-		filepath.Join(home, ".zcode", "cli", "rollout"), since,
+		rolloutDir, since,
 		func(d fs.DirEntry) bool {
 			return strings.HasPrefix(d.Name(), "model-io-") && strings.HasSuffix(d.Name(), ".jsonl")
 		})
 	rec.Notes = append(rec.Notes, notes...)
 
 	files := append(agents, rollout...)
+	// A missing fallback directory is benign — the sibling source may still
+	// prove every marker — but a present yet unreadable one is not: a readable
+	// sibling must not mask its read error. scanJSONLFiles may clear Complete
+	// further for per-file read errors.
+	rec.Complete = len(files) > 0 &&
+		(!pathExists(agentsDir) || okAgents) &&
+		(!pathExists(rolloutDir) || okRollout)
 	scanJSONLFiles(&rec, files, markers)
-	rec.Complete = (okAgents || okRollout) && len(files) > 0
 	return rec, nil
 }
 
 var _ Adapter = (*ZCode)(nil)
+
+// pathExists reports whether p exists. Any error other than "not exist" is
+// treated as present, so an unreadable source can never be mistaken for an
+// absent one.
+func pathExists(p string) bool {
+	_, err := os.Stat(p)
+	return !errors.Is(err, fs.ErrNotExist)
+}
 
 // ---------------------------------------------------------------------------
 // Minimal read-only SQLite reader.
