@@ -17,6 +17,19 @@ import (
 // directory was removed. The subprocess indirection is required because
 // RestoreOnSignal ends in os.Exit.
 func TestRestoreOnSignalRestoresOnTerm(t *testing.T) {
+	testRestoreOnSignalRestores(t, syscall.SIGTERM)
+}
+
+// TestRestoreOnSignalRestoresOnHUP covers a closed terminal: SIGHUP must take
+// the same restore path as Ctrl-C. Before v0.3.0 only SIGINT and SIGTERM were
+// watched, so closing the window terminated the process with canary blocks and
+// backups still on disk.
+func TestRestoreOnSignalRestoresOnHUP(t *testing.T) {
+	testRestoreOnSignalRestores(t, syscall.SIGHUP)
+}
+
+func testRestoreOnSignalRestores(t *testing.T, sig syscall.Signal) {
+	t.Helper()
 	dir := t.TempDir()
 	file := filepath.Join(dir, "AGENTS.md")
 	original := "# Rules\n\nKeep replies short.\n"
@@ -49,27 +62,27 @@ func TestRestoreOnSignalRestoresOnTerm(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 
-	if err := cmd.Process.Signal(syscall.SIGTERM); err != nil {
+	if err := cmd.Process.Signal(sig); err != nil {
 		t.Fatal(err)
 	}
 	done := make(chan error, 1)
 	go func() { done <- cmd.Wait() }()
 	select {
 	case err := <-done:
-		// RestoreOnSignal exits 128+SIGTERM; macOS reports a handled signal
+		// RestoreOnSignal exits 128+signal; macOS reports a handled signal
 		// as a normal exit with that code, Linux as Signaled.
 		var exitErr *exec.ExitError
 		if !asExitError(err, &exitErr) {
-			t.Fatalf("child exited with %v, want SIGTERM handling", err)
+			t.Fatalf("child exited with %v, want %s handling", err, sig)
 		}
-		if code := exitErr.ExitCode(); code != 128+int(syscall.SIGTERM) {
+		if code := exitErr.ExitCode(); code != 128+int(sig) {
 			ws, ok := exitErr.Sys().(syscall.WaitStatus)
-			if !ok || !ws.Signaled() || ws.Signal() != syscall.SIGTERM {
-				t.Fatalf("child exit does not reflect SIGTERM: code=%d err=%v", code, exitErr)
+			if !ok || !ws.Signaled() || ws.Signal() != sig {
+				t.Fatalf("child exit does not reflect %s: code=%d err=%v", sig, code, exitErr)
 			}
 		}
 	case <-time.After(15 * time.Second):
-		t.Fatal("child did not exit after SIGTERM")
+		t.Fatalf("child did not exit after %s", sig)
 	}
 
 	restored, err := os.ReadFile(file)
@@ -77,16 +90,16 @@ func TestRestoreOnSignalRestoresOnTerm(t *testing.T) {
 		t.Fatal(err)
 	}
 	if !bytes.Equal(restored, []byte(original)) {
-		t.Fatalf("file not restored after SIGTERM:\n got %q\nwant %q", restored, original)
+		t.Fatalf("file not restored after %s:\n got %q\nwant %q", sig, restored, original)
 	}
 	if _, err := os.Stat(filepath.Join(dir, ".harness-canary")); !os.IsNotExist(err) {
-		t.Fatalf("backup directory still present after SIGTERM: %v", err)
+		t.Fatalf("backup directory still present after %s: %v", sig, err)
 	}
 }
 
-// TestRestoreOnSignalChild is the subprocess body of the test above. It
-// never returns normally: it blocks until the parent's SIGTERM reaches the
-// RestoreOnSignal handler, which restores and exits 128+15.
+// TestRestoreOnSignalChild is the subprocess body of the tests above. It never
+// returns normally: it blocks until the parent's signal reaches the
+// RestoreOnSignal handler, which restores and exits 128+signal.
 func TestRestoreOnSignalChild(t *testing.T) {
 	dir := os.Getenv("HC_RESTORE_DIR")
 	if dir == "" {

@@ -112,14 +112,16 @@ func run(out io.Writer, opts runOptions) error {
 		return plan.WriteText(out)
 	}
 
-	session, err := plan.Execute()
-	if err != nil {
+	// Create the session and arm crash-safe restore BEFORE the inject loop:
+	// a Ctrl-C, SIGTERM or closed terminal during backup/inject must restore
+	// the files already modified, not terminate with canary blocks on disk.
+	// Arming only after plan.Execute used to leave that whole window exposed.
+	session := plan.NewSession()
+	session.RestoreOnSignal()
+	if err := session.Execute(); err != nil {
 		_ = session.Restore() // undo whatever was already injected
 		return err
 	}
-	// Crash-safe restore: a Ctrl-C mid-probe must never leave canary blocks
-	// behind. The restore goroutine races the normal path only on signal.
-	session.RestoreOnSignal()
 
 	startedAt := time.Now()
 	markers := sessionMarkers(session)

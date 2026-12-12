@@ -53,4 +53,7 @@ func TestVersionFlagReportsVersion(t *testing.T) {
 	if !strings.Contains(out.String(), Version) {
 		t.Errorf("--version output %q does not contain %q", out.String(), Version)
 	}
+	if want := "harness-canary version " + Version + "\n"; out.String() != want {
+		t.Errorf("--version output = %q, want %q", out.String(), want)
+	}
 }

@@ -9,12 +9,16 @@
 //     canary block per file. Markers are assigned at plan time, so the plan
 //     doubles as the --dry-run preview (Plan.WriteText) before anything is
 //     touched.
-//  2. Plan.Execute performs backup → inject and returns a Session. Probe
-//     tasks for the harness adapters are built from the session records:
-//     each record carries the marker its transcript must recall.
+//  2. Plan.NewSession creates the restore-capable session, and the caller
+//     arms Session.RestoreOnSignal before Session.Execute performs
+//     backup → inject. Arming first closes the window where a signal during
+//     the inject loop would terminate the process with blocks left behind.
+//     Probe tasks for the harness adapters are built from the session
+//     records: each record carries the marker its transcript must recall.
 //  3. Session.Restore puts every modified file back byte-for-byte and
 //     removes the backups. RestoreOnSignal wires the same restore to
-//     SIGINT/SIGTERM so a Ctrl-C mid-run cannot leave canary blocks behind.
+//     SIGINT/SIGTERM/SIGHUP so a Ctrl-C or a closed terminal mid-run cannot
+//     leave canary blocks behind.
 //
 // Injection is idempotent: a file that already contains a canary block (e.g.
 // left over from a crashed run) is left unmodified and its existing marker is
@@ -199,31 +203,69 @@ func NewPlan(root string, candidates []string, opts Options) (*Plan, error) {
 	return p, nil
 }
 
+// NewSession returns the restore-capable session for the plan. It writes
+// nothing and installs no signal handler: a caller that will mutate files
+// should arm RestoreOnSignal on the returned session before calling Execute,
+// so a signal during the inject loop always has a restore path.
+func (p *Plan) NewSession() *Session {
+	return &Session{plan: p, backupDir: p.BackupDir}
+}
+
 // Execute performs the backup → inject half of the round trip for every
-// injectable entry in the plan. Missing files, files that already contain a
-// canary block, and symlinks are recorded as skipped, not modified.
+// injectable entry in the plan and returns the session. Missing files, files
+// that already contain a canary block, and symlinks are recorded as skipped,
+// not modified.
+//
+// It is the convenience form of NewSession + Session.Execute for callers that
+// do not install a signal handler. The CLI uses the split form so restore is
+// armed before the first write.
 //
 // If Execute returns an error, the returned session is still usable: call
 // Restore to undo any file that was already injected.
 func (p *Plan) Execute() (*Session, error) {
-	s := &Session{backupDir: p.BackupDir}
-	for _, e := range p.Entries {
+	s := p.NewSession()
+	return s, s.Execute()
+}
+
+// errSessionRestored stops an inject loop that lost the race to a signal:
+// Restore has already put every recorded file back, so there is nothing left
+// to do and continuing would write a block after the restore.
+var errSessionRestored = errors.New("canary: session restored during inject")
+
+// Execute applies the plan to disk, appending each file's record to the
+// session before that file is written. A signal landing between files — or on
+// the file currently being written — therefore finds a record whose backup
+// Restore can replay. If Restore wins the race, the loop stops cleanly.
+func (s *Session) Execute() error {
+	if s.plan == nil {
+		return errors.New("canary: session was not created from a plan")
+	}
+	for _, e := range s.plan.Entries {
 		switch e.Status {
 		case StatusMissing:
-			s.records = append(s.records, Record{Path: e.Path, Action: ActionSkippedMissing})
+			s.addRecord(Record{Path: e.Path, Action: ActionSkippedMissing})
 		case StatusPresent:
-			s.records = append(s.records, Record{Path: e.Path, MarkerID: e.Marker, Action: ActionSkippedPresent})
+			s.addRecord(Record{Path: e.Path, MarkerID: e.Marker, Action: ActionSkippedPresent})
 		case StatusSymlink:
-			s.records = append(s.records, Record{Path: e.Path, Action: ActionSkippedSymlink, Note: symlinkNote(e.LinkTarget)})
+			s.addRecord(Record{Path: e.Path, Action: ActionSkippedSymlink, Note: symlinkNote(e.LinkTarget)})
 		case StatusInject:
-			rec, err := injectFile(p.BackupDir, e)
-			if err != nil {
-				return s, err
+			if err := s.injectFile(e); err != nil {
+				if errors.Is(err, errSessionRestored) {
+					return nil
+				}
+				return err
 			}
-			s.records = append(s.records, rec)
 		}
 	}
-	return s, nil
+	return nil
+}
+
+// addRecord appends one outcome under the session lock; Records and Restore
+// may run concurrently with an inject loop when a signal fires.
+func (s *Session) addRecord(rec Record) {
+	s.mu.Lock()
+	s.records = append(s.records, rec)
+	s.mu.Unlock()
 }
 
 // WriteText renders the plan as plain text — the --dry-run output. It lists
@@ -286,10 +328,11 @@ func linkTarget(target string) string {
 	return target
 }
 
-// Session owns the restore half of the round trip: which files were modified
-// and where their backups live.
+// Session owns the mutating half of the round trip: it registers each backup
+// before writing and keeps the records Restore needs to put every file back.
 type Session struct {
 	mu        sync.Mutex
+	plan      *Plan
 	backupDir string
 	records   []Record
 	restored  bool
@@ -297,6 +340,8 @@ type Session struct {
 
 // Records returns what the run did to each instruction file.
 func (s *Session) Records() []Record {
+	s.mu.Lock()
+	defer s.mu.Unlock()
 	out := make([]Record, len(s.records))
 	copy(out, s.records)
 	return out
@@ -309,6 +354,13 @@ func (s *Session) Records() []Record {
 func (s *Session) Restore() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	return s.restoreLocked()
+}
+
+// restoreLocked performs the restore while the caller holds s.mu. Holding the
+// lock across the whole restore is what lets the signal handler exit without a
+// concurrent inject writing another block after the originals came back.
+func (s *Session) restoreLocked() error {
 	if s.restored {
 		return nil
 	}
@@ -338,17 +390,20 @@ func (s *Session) Restore() error {
 
 // RestoreOnSignal restores the session as soon as one of sigs arrives, then
 // exits with the conventional 128+signal status. With no explicit signals it
-// watches SIGINT and SIGTERM. Call it right after Execute so a Ctrl-C mid-run
-// cannot leave canary blocks behind.
+// watches SIGINT, SIGTERM and SIGHUP, so both Ctrl-C and a closed terminal take
+// the restore path. Arm it before Execute so the inject loop is covered.
 func (s *Session) RestoreOnSignal(sigs ...os.Signal) {
 	if len(sigs) == 0 {
-		sigs = []os.Signal{os.Interrupt, syscall.SIGTERM}
+		sigs = []os.Signal{os.Interrupt, syscall.SIGTERM, syscall.SIGHUP}
 	}
 	ch := make(chan os.Signal, 1)
 	signal.Notify(ch, sigs...)
 	go func() {
 		sig := <-ch
-		_ = s.Restore()
+		// Keep the session lock across restore and exit: a concurrent inject
+		// loop is blocked on it and cannot write another block in between.
+		s.mu.Lock()
+		_ = s.restoreLocked()
 		if ss, ok := sig.(syscall.Signal); ok {
 			os.Exit(128 + int(ss))
 		}
@@ -368,42 +423,54 @@ func (s *Session) removeBackupDir() {
 	}
 }
 
-// injectFile backs up path, then appends the entry's canary block. The
-// backup is written before the file is touched, so a crash at any point
-// leaves an intact original on disk for Restore.
-func injectFile(backupDir string, e Entry) (Record, error) {
+// injectFile backs up the entry's file, registers the backup on the session,
+// then appends the canary block. The backup is written and recorded before the
+// file is touched, so a crash or signal at any point leaves an intact original
+// on disk for Restore. The session lock is held from the restored check
+// through the write, so a signal handler either restores this file after its
+// record exists or blocks the loop before it starts.
+func (s *Session) injectFile(e Entry) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.restored {
+		return errSessionRestored
+	}
+
 	orig, err := os.ReadFile(e.Path)
 	if err != nil {
-		return Record{}, fmt.Errorf("read %s: %w", e.Path, err)
+		return fmt.Errorf("read %s: %w", e.Path, err)
 	}
 	info, err := os.Stat(e.Path)
 	if err != nil {
-		return Record{}, fmt.Errorf("stat %s: %w", e.Path, err)
+		return fmt.Errorf("stat %s: %w", e.Path, err)
 	}
 	mode := info.Mode().Perm()
 
-	if err := os.MkdirAll(backupDir, 0o700); err != nil {
-		return Record{}, fmt.Errorf("create backup dir %s: %w", backupDir, err)
+	if err := os.MkdirAll(s.backupDir, 0o700); err != nil {
+		return fmt.Errorf("create backup dir %s: %w", s.backupDir, err)
 	}
-	backupPath := filepath.Join(backupDir, flattenRel(e.Rel)+".bak")
+	backupPath := filepath.Join(s.backupDir, flattenRel(e.Rel)+".bak")
 	if err := os.WriteFile(backupPath, orig, 0o600); err != nil {
-		return Record{}, fmt.Errorf("back up %s: %w", e.Path, err)
+		return fmt.Errorf("back up %s: %w", e.Path, err)
 	}
 
-	if err := writeFileAtomic(e.Path, appendCanaryBlock(orig, e.Block), mode); err != nil {
-		// Best effort: put the original back right away. The backup is kept
-		// either way, so Restore can still finish the job.
-		_ = os.WriteFile(e.Path, orig, mode)
-		return Record{}, fmt.Errorf("inject into %s: %w", e.Path, err)
-	}
-
-	return Record{
+	// Register the backup before the first mutation, so Restore can always
+	// replay an original for a file that was in flight when a signal landed.
+	s.records = append(s.records, Record{
 		Path:       e.Path,
 		MarkerID:   e.Marker,
 		Action:     ActionInjected,
 		BackupPath: backupPath,
 		Mode:       mode,
-	}, nil
+	})
+
+	if err := writeFileAtomic(e.Path, appendCanaryBlock(orig, e.Block), mode); err != nil {
+		// Best effort: put the original back right away. The backup is kept
+		// either way, so Restore can still finish the job.
+		_ = os.WriteFile(e.Path, orig, mode)
+		return fmt.Errorf("inject into %s: %w", e.Path, err)
+	}
+	return nil
 }
 
 // renderBlock renders the delimited canary block for one marker.

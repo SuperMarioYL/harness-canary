@@ -5,6 +5,13 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.3.0] - 2026-12-12
+
+### Fixed
+
+- Closing the terminal no longer bypasses the crash-safe restore path: `SIGHUP` is part of the default signal set alongside `SIGINT` and `SIGTERM`, so the original files are put back byte-for-byte and the backup directory is removed just as with Ctrl-C.
+- Restore is now armed before the inject loop starts, and each file's backup is registered on the session before its first write. A `SIGINT`/`SIGTERM` that lands while later files are still being injected restores every file already modified instead of terminating with canary blocks and backups left behind.
+
 ## [0.2.0] - 2026-11-05
 
 ### Fixed
@@ -24,5 +31,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Harness adapters for Claude Code, Codex, and ZCode: headless one-shot probe tasks, transcript parsing (JSONL for Claude Code/Codex, read-only SQLite for ZCode main sessions), and per-file marker-recall verdicts with a first-class binary-absent "not verified" outcome.
 - Red/green verdict table for TTY plus `--json` output, zh/en READMEs, demo recording, and launch kit.
 
+[0.3.0]: https://github.com/SuperMarioYL/harness-canary/releases/tag/v0.3.0
 [0.2.0]: https://github.com/SuperMarioYL/harness-canary/releases/tag/v0.2.0
 [0.1.0]: https://github.com/SuperMarioYL/harness-canary/releases/tag/v0.1.0
