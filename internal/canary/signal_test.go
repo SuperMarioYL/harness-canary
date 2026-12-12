@@ -28,6 +28,13 @@ func TestRestoreOnSignalRestoresOnHUP(t *testing.T) {
 	testRestoreOnSignalRestores(t, syscall.SIGHUP)
 }
 
+// Handshake files written by the child so the parent never guesses from
+// side effects when the restore handler is armed or when injection finished.
+const (
+	armedFlag    = ".canary-restore-armed"
+	injectedFlag = ".canary-restore-injected"
+)
+
 func testRestoreOnSignalRestores(t *testing.T, sig syscall.Signal) {
 	t.Helper()
 	dir := t.TempDir()
@@ -49,18 +56,14 @@ func testRestoreOnSignalRestores(t *testing.T, sig syscall.Signal) {
 		}
 	}()
 
-	// Wait until the child has injected its canary block.
-	deadline := time.Now().Add(15 * time.Second)
-	for {
-		data, err := os.ReadFile(file)
-		if err == nil && bytes.Contains(data, []byte(MarkerPrefix)) {
-			break
-		}
-		if time.Now().After(deadline) {
-			t.Fatalf("child never injected a canary block; file: %s", data)
-		}
-		time.Sleep(20 * time.Millisecond)
-	}
+	// Wait for the two child-side synchronisation points instead of polling
+	// the instruction file: first the handler is installed, then injection
+	// has completed. Only then is a signal guaranteed to find a live handler
+	// and a recorded backup. Under CPU contention the old block-byte poll
+	// could observe the block before the handler existed, so the default
+	// disposition killed the child and the canary block stayed behind.
+	waitForFlag(t, filepath.Join(dir, armedFlag))
+	waitForFlag(t, filepath.Join(dir, injectedFlag))
 
 	if err := cmd.Process.Signal(sig); err != nil {
 		t.Fatal(err)
@@ -97,9 +100,11 @@ func testRestoreOnSignalRestores(t *testing.T, sig syscall.Signal) {
 	}
 }
 
-// TestRestoreOnSignalChild is the subprocess body of the tests above. It never
-// returns normally: it blocks until the parent's signal reaches the
-// RestoreOnSignal handler, which restores and exits 128+signal.
+// TestRestoreOnSignalChild is the subprocess body of the tests above. It arms
+// restore before executing the plan (the same NewSession/Execute order the CLI
+// uses), reports both handshake points to the parent, and never returns
+// normally: the parent's signal reaches the RestoreOnSignal handler, which
+// restores, removes the backups and exits 128+signal.
 func TestRestoreOnSignalChild(t *testing.T) {
 	dir := os.Getenv("HC_RESTORE_DIR")
 	if dir == "" {
@@ -109,13 +114,38 @@ func TestRestoreOnSignalChild(t *testing.T) {
 	if err != nil {
 		os.Exit(3)
 	}
-	session, err := plan.Execute()
-	if err != nil {
+	session := plan.NewSession()
+	session.RestoreOnSignal()
+	if err := writeFlag(dir, armedFlag); err != nil {
+		os.Exit(3)
+	}
+	if err := session.Execute(); err != nil {
 		_ = session.Restore()
 		os.Exit(3)
 	}
-	session.RestoreOnSignal()
+	if err := writeFlag(dir, injectedFlag); err != nil {
+		os.Exit(3)
+	}
 	<-make(chan struct{}) // block until the parent's signal fires the restore
+}
+
+// waitForFlag blocks until the child has written name under dir.
+func waitForFlag(t *testing.T, path string) {
+	t.Helper()
+	deadline := time.Now().Add(15 * time.Second)
+	for {
+		if _, err := os.Stat(path); err == nil {
+			return
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("child never signalled readiness: %s", filepath.Base(path))
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+func writeFlag(dir, name string) error {
+	return os.WriteFile(filepath.Join(dir, name), nil, 0o600)
 }
 
 func asExitError(err error, target **exec.ExitError) bool {
