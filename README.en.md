@@ -8,7 +8,7 @@
   <p>
     <a href="https://github.com/SuperMarioYL/harness-canary/actions/workflows/ci.yml"><img src="https://img.shields.io/github/actions/workflow/status/SuperMarioYL/harness-canary/ci.yml?branch=main&label=CI" alt="CI"></a>
     <a href="https://github.com/SuperMarioYL/harness-canary/releases"><img src="https://img.shields.io/github/v/release/SuperMarioYL/harness-canary" alt="Release"></a>
-    <img src="https://img.shields.io/github/go/mod/go-version/SuperMarioYL/harness-canary" alt="Go version">
+    <img src="https://img.shields.io/badge/go-1.24.1-00ADD8?logo=go&logoColor=white" alt="Go version">
     <img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-lightgrey" alt="Platform">
     <a href="./LICENSE"><img src="https://img.shields.io/github/license/SuperMarioYL/harness-canary" alt="License"></a>
   </p>

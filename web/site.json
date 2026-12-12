@@ -309,8 +309,8 @@
   },
   "limitations": [
     {
-      "zh": "本次（2026-12-13，v0.3.0）捕获机上 claude、codex、zcode 都没有 CLI 在 PATH 上，三个 harness 均为桌面安装：9 行全部 NOT VERIFIED。2026-09-24 的 0.1.0 录制另有原因——claude 网关拒绝认证（401 / 超时），判定同样全部 NOT VERIFIED。本页终端输出均为 2026-12-13 那次 v0.3.0 录制的逐字记录。",
-      "en": "On this capture host (2026-12-13, v0.3.0) no claude, codex or zcode CLI is on PATH — all three harnesses are desktop installs, so all 9 rows are NOT VERIFIED. The 2026-09-24 v0.1.0 recording failed differently: the claude gateway rejected auth (401 / timeout), also leaving every row NOT VERIFIED. All terminal output on this page is verbatim from the 2026-12-13 v0.3.0 recording."
+      "zh": "本次（2026-12-13，v0.3.0）捕获机上 claude、codex、zcode 都没有 CLI 在 PATH 上，三个 harness 均为桌面安装：9 行全部 NOT VERIFIED。2026-09-24 的 0.1.0 录制另有原因——claude 网关拒绝认证（401 / 超时），判定同样全部 NOT VERIFIED。本页终端文本均为 2026-12-13 那次 v0.3.0 录制的逐字记录；Demo 图片是同一份录制的动画示意，长行有省略，完整记录见 docs/demo-results.json。",
+      "en": "On this capture host (2026-12-13, v0.3.0) no claude, codex or zcode CLI is on PATH — all three harnesses are desktop installs, so all 9 rows are NOT VERIFIED. The 2026-09-24 v0.1.0 recording failed differently: the claude gateway rejected auth (401 / timeout), also leaving every row NOT VERIFIED. All terminal text on this page is verbatim from the 2026-12-13 v0.3.0 recording; the demo image animates that same record with long rows abbreviated, and the full record is in docs/demo-results.json."
     },
     {
       "zh": "工具只验证 loaded?（文件被加载了吗），不验证 obeyed?（规则被遵守了吗）；不给自动修复或配置改写建议。",
