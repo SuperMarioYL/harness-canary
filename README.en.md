@@ -166,10 +166,10 @@ Boundaries, on purpose:
 There is no config file — behavior is entirely on the command line. Things worth knowing:
 
 - **Backups**: during a run the originals live in `<repo>/.harness-canary/backup/` and are removed after restore; writes are atomic (temp file + rename);
-- **Interrupt safety**: SIGINT/SIGTERM trigger the same restore as the normal path (guarded by a subprocess test);
+- **Interrupt safety**: SIGINT/SIGTERM/SIGHUP trigger the same restore as the normal path (guarded by a subprocess test);
 - **Probe timeout**: 120 seconds per harness; the probe process gets an empty stdin, so interactive prompts cannot hang a run;
 - **Color**: plain text automatically on non-TTY output or when `NO_COLOR` is set;
-- **Idempotent**: files that already contain a canary block are never double-injected (the existing marker is reused); consecutive runs agree;
+- **Files that already contain a canary block**: never double-injected. With its deterministic backup (`.harness-canary/backup/<flattened path>.bak`) the block is treated as residue from an interrupted run: the saved original is restored and the backup removed, this run reports NOT VERIFIED for that file, and a rerun is needed for a verdict; without a backup the file is left untouched, reported NOT VERIFIED, with a note to remove the block manually;
 - **Symlinks**: a candidate that is a symlink is skipped — never injected, backed up or rewritten — and its verdict row is NOT VERIFIED with the link target in the note.
 
 ## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13" /><path d="M9 4v13" /><path d="M15 7v13" /></svg> Roadmap

@@ -166,10 +166,10 @@ harness-canary --version
 没有配置文件，行为全部由命令行决定。几件值得知道的事：
 
 - **备份**：运行期间原文件存放在 `<repo>/.harness-canary/backup/`，还原后自动删除；写入是原子的（临时文件 + rename）；
-- **中断安全**：SIGINT/SIGTERM 会触发与正常路径相同的还原（有子进程级测试守护）；
+- **中断安全**：SIGINT/SIGTERM/SIGHUP 会触发与正常路径相同的还原（有子进程级测试守护）；
 - **探测超时**：每个 harness 120 秒；探测进程 stdin 为空，交互式提示不会挂住运行；
 - **颜色**：非 TTY 输出或设置 `NO_COLOR` 时自动退化为纯文本；
-- **幂等**：对已含金丝雀块的文件不会重复注入（复用已有 marker），连续两次运行结果一致；
+- **已含金丝雀块的文件**：不会重复注入。若同时存在确定性备份（`.harness-canary/backup/<扁平化路径>.bak`），视为上次运行被中断留下的残留：还原备份中的原始内容并删除备份，本次运行对该文件报 NOT VERIFIED，需重跑一次才有判定；若无备份，文件保持原样、报 NOT VERIFIED，并提示手动删除该块；
 - **符号链接**：候选文件是符号链接时跳过，不注入、不备份、不改写，判定列报 NOT VERIFIED 并注明链接目标。
 
 ## <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#B9458D" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg"><path stroke="none" d="M0 0h24v24H0z" fill="none"/><path d="M3 7l6 -3l6 3l6 -3v13l-6 3l-6 -3l-6 3v-13" /><path d="M9 4v13" /><path d="M15 7v13" /></svg> 路线图

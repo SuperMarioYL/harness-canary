@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - Closing the terminal no longer bypasses the crash-safe restore path: `SIGHUP` is part of the default signal set alongside `SIGINT` and `SIGTERM`, so the original files are put back byte-for-byte and the backup directory is removed just as with Ctrl-C.
 - Restore is now armed before the inject loop starts, and each file's backup is registered on the session before its first write. A `SIGINT`/`SIGTERM` that lands while later files are still being injected restores every file already modified instead of terminating with canary blocks and backups left behind.
+- A canary block left behind by an uncatchable interrupt (`SIGKILL`) is no longer mistaken for a successful present file. When the deterministic backup is still on disk, the next run restores the saved original, removes the backup, and reports the file `NOT VERIFIED` with a rerun needed for a verdict; a block with no backup is left untouched and reported `NOT VERIFIED` with a note to remove it manually.
+- An instruction file reached through an intermediate symlink that resolves outside the repository is refused and reported `NOT VERIFIED`, so a repo-local-looking path cannot write to a shared or user-level directory outside the repository root.
 
 ## [0.2.0] - 2026-11-05
 
