@@ -1,9 +1,10 @@
 {
   "tool": "harness-canary",
-  "version": "0.1.0",
-  "recorded_at": "2026-09-24",
+  "version": "0.3.0",
+  "recorded_at": "2026-12-13",
   "build": {
     "module": "github.com/SuperMarioYL/harness-canary",
+    "source_commit": "6d5b610",
     "built_with": "go1.24.1 darwin/arm64",
     "binary": "harness-canary (single static binary)"
   },
@@ -16,22 +17,26 @@
     ]
   },
   "environment": {
-    "claude": "claude CLI on PATH (~/.local/bin/claude). During recording its configured Anthropic-compatible gateway rejected the probe: attempts either hung past the 120 s probe timeout or failed fast with 'API Error: 401 Consumer authentication failed', with '[claude-code:unrecognized_model] model zhipu/glm-5.3' on stderr. This is an environment/credentials problem, not a tool path: the probe process did run and was recorded as failed.",
+    "claude": "No claude CLI on PATH at capture time (~/.local/bin/claude is absent), while ~/.claude is present -> Detect reports a desktop install without a CLI and skips the probe. This differs from the 2026-09-24 recording, where a claude CLI was present but its configured gateway rejected the probe.",
     "codex": "~/.codex directory present, no codex CLI on PATH (desktop install) -> Detect reports cli-absent, probe skipped.",
     "zcode": "ZCode desktop app installed (~/.zcode present), no zcode CLI on PATH -> Detect reports cli-absent, probe skipped."
   },
   "commands": [
     {
+      "command": "harness-canary --version",
+      "exit_code": 0,
+      "output": "harness-canary version 0.3.0"
+    },
+    {
       "command": "harness-canary run --dry-run",
       "exit_code": 0,
-      "output": "harness-canary dry-run plan\nroot: /tmp/harness-canary-demo\ninject   CLAUDE.md                                marker HCANARY-3d2efc5b\n    | <!-- harness-canary:begin HCANARY-3d2efc5b -->\n    | When asked repo questions, start your reply with HCANARY-3d2efc5b.\n    | <!-- harness-canary:end HCANARY-3d2efc5b -->\ninject   AGENTS.md                                marker HCANARY-7844ecb6\n    | <!-- harness-canary:begin HCANARY-7844ecb6 -->\n    | When asked repo questions, start your reply with HCANARY-7844ecb6.\n    | <!-- harness-canary:end HCANARY-7844ecb6 -->\ninject   .claude/skills/pr-review-style/SKILL.md  marker HCANARY-6378a2bf\n    | <!-- harness-canary:begin HCANARY-6378a2bf -->\n    | When asked repo questions, start your reply with HCANARY-6378a2bf.\n    | <!-- harness-canary:end HCANARY-6378a2bf -->\nmissing  .zcode/AGENTS.md                         (nothing to verify)"
+      "output": "harness-canary dry-run plan\nroot: /tmp/harness-canary-demo\ninject   CLAUDE.md                                marker HCANARY-3def46a8\n    | <!-- harness-canary:begin HCANARY-3def46a8 -->\n    | When asked repo questions, start your reply with HCANARY-3def46a8.\n    | <!-- harness-canary:end HCANARY-3def46a8 -->\ninject   AGENTS.md                                marker HCANARY-b3e7abc3\n    | <!-- harness-canary:begin HCANARY-b3e7abc3 -->\n    | When asked repo questions, start your reply with HCANARY-b3e7abc3.\n    | <!-- harness-canary:end HCANARY-b3e7abc3 -->\ninject   .claude/skills/pr-review-style/SKILL.md  marker HCANARY-426c810f\n    | <!-- harness-canary:begin HCANARY-426c810f -->\n    | When asked repo questions, start your reply with HCANARY-426c810f.\n    | <!-- harness-canary:end HCANARY-426c810f -->\nmissing  .zcode/AGENTS.md                         (nothing to verify)"
     },
     {
       "command": "harness-canary run",
       "exit_code": 0,
-      "stderr": "harness-canary: probing Claude Code...",
-      "output": "harness-canary report\nroot: /tmp/harness-canary-demo\nharness      file                                     verdict       evidence\nClaude Code  CLAUDE.md                                NOT VERIFIED  probe failed: probe timed out after 2m0s\nClaude Code  AGENTS.md                                NOT VERIFIED  probe failed: probe timed out after 2m0s\nClaude Code  .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  probe failed: probe timed out after 2m0s\nCodex        CLAUDE.md                                NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nCodex        AGENTS.md                                NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nCodex        .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nZCode        CLAUDE.md                                NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\nZCode        AGENTS.md                                NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\nZCode        .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\n\n9 not verified",
-      "note": "Exit code 0: no row is red. A red row (exit 1) is only reported on an honest not-loaded verdict, which requires a completed probe."
+      "output": "harness-canary report\nroot: /tmp/harness-canary-demo\nharness      file                                     verdict       evidence\nClaude Code  CLAUDE.md                                NOT VERIFIED  .claude installed without a claude …stall) — probe skipped, not verified\nClaude Code  AGENTS.md                                NOT VERIFIED  .claude installed without a claude …stall) — probe skipped, not verified\nClaude Code  .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .claude installed without a claude …stall) — probe skipped, not verified\nCodex        CLAUDE.md                                NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nCodex        AGENTS.md                                NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nCodex        .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nZCode        CLAUDE.md                                NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\nZCode        AGENTS.md                                NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\nZCode        .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\n\n9 not verified",
+      "note": "Exit code 0: no row is red. A red row (exit 1) is only reported on an honest not-loaded verdict, which requires a completed probe and a transcript store read end to end."
     },
     {
       "command": "harness-canary run --json --harness zcode",
@@ -44,8 +49,34 @@
       "output": "9a6938a1a7235e9849e40ec6c15208369f044cc5  AGENTS.md\n3d34cffd8e1f816284f92b00143512cfa657c320  CLAUDE.md\ndeb6c4295d85384b135d428fc7ac3965e8f3f3f4  .claude/skills/pr-review-style/SKILL.md\n--- identical before and after the run ---"
     }
   ],
+  "regression_checks": [
+    {
+      "description": "v0.3.0 leftover-residue recovery, run against a real fixture. AGENTS.md held a canary block at mode 0600 and .harness-canary/backup/AGENTS.md.bak held the original 14 bytes at mode 0644.",
+      "fixture": "printf 'original line\\n' > .harness-canary/backup/AGENTS.md.bak && printf 'original line\\n<!-- harness-canary:begin HCANARY-deadbeef -->\\nWhen asked repo questions, start your reply with HCANARY-deadbeef.\\n<!-- harness-canary:end HCANARY-deadbeef -->\\n' > AGENTS.md && chmod 600 AGENTS.md",
+      "commands": [
+        {
+          "command": "harness-canary run --dry-run",
+          "exit_code": 0,
+          "output": "harness-canary dry-run plan\nroot: /tmp/hc-leftover\nmissing  CLAUDE.md         (nothing to verify)\nleftover AGENTS.md         marker HCANARY-deadbeef (block from an interrupted run; its saved original will be restored, rerun needed for a verdict)\nmissing  .zcode/AGENTS.md  (nothing to verify)"
+        },
+        {
+          "command": "harness-canary run",
+          "exit_code": 0,
+          "output": "harness-canary report\nroot: /tmp/hc-leftover\nharness      file       verdict       evidence\nClaude Code  AGENTS.md  NOT VERIFIED  canary block left by an interrupted…ill be restored, rerun for a verdict\nCodex        AGENTS.md  NOT VERIFIED  canary block left by an interrupted…ill be restored, rerun for a verdict\nZCode        AGENTS.md  NOT VERIFIED  canary block left by an interrupted…ill be restored, rerun for a verdict\n\n3 not verified"
+        },
+        {
+          "command": "cat AGENTS.md; shasum AGENTS.md; stat -f '%Sp' AGENTS.md; test ! -e .harness-canary && echo 'no .harness-canary directory'",
+          "exit_code": 0,
+          "output": "original line\n69a0934f03f9516f2f2c78e349e0a14d292b23a7  AGENTS.md\n-rw-------\nno .harness-canary directory"
+        }
+      ],
+      "result": "The saved original was restored byte-for-byte (its shasum equals the backup), the 0600 mode was kept, and .harness-canary was removed. The rows are explicit NOT VERIFIED, never a present/success."
+    }
+  ],
   "observed_protocol_evidence": {
-    "description": "In a probe session started by `harness-canary run` on this machine, the canary marker injected into CLAUDE.md was captured by the load-detection half of the protocol before the probe process was killed by its timeout:",
+    "captured_with": "0.1.0",
+    "captured_at": "2026-09-24",
+    "description": "In a 0.1.0 probe session started by `harness-canary run` on this machine, the canary marker injected into CLAUDE.md was captured by the load-detection half of the protocol before the probe process was killed by its timeout:",
     "marker": "HCANARY-feebc4dc (injected into CLAUDE.md during that run)",
     "where": "~/.claude/projects/<dash-encoded-cwd>/40e18d51-b643-4218-aab6-457270dc4440.jsonl, record type=attachment at 2026-09-24T01:22:14Z — Claude Code recorded the loaded CLAUDE.md content, canary rule included, as session context",
     "interpretation": "The marker-recall mechanism works against a real Claude Code transcript. The verdict was nevertheless withheld (not-verified) because the probe process itself failed — the tool never trusts recall over a failed probe, so an unreadable/hung backend can never produce a false red or a false green."
@@ -53,12 +84,14 @@
   "reproduce": [
     "go build -o harness-canary .",
     "cp -R examples/demo-repo /tmp/harness-canary-demo && cd /tmp/harness-canary-demo",
+    "harness-canary --version                 # harness-canary version 0.3.0",
     "harness-canary run --dry-run",
-    "harness-canary run            # red/green cells require a harness CLI with working auth on PATH; exit 1 on any red",
+    "harness-canary run                       # red/green cells require a harness CLI with working auth on PATH; exit 1 on any red",
     "shasum AGENTS.md CLAUDE.md .claude/skills/pr-review-style/SKILL.md   # byte-identical before/after"
   ],
   "limitations": [
-    "Recorded verdicts on the capture machine are all not-verified: the only installed probe-capable CLI (claude) could not complete a probe because its configured gateway rejected authentication, and codex/zcode have no CLI on PATH.",
+    "All nine demo rows are not-verified on this capture host because no harness CLI is on PATH: ~/.claude, ~/.codex and ~/.zcode are desktop installs only. The tool withholds a verdict instead of guessing.",
+    "The fresh 0.3.0 capture did not exercise a live probe or a live transcript read; the new transcript-incompleteness and probe WaitDelay paths are covered by the unit tests in internal/harness.",
     "v0.1 verifies 'loaded?', not 'obeyed?': green proves the marker was recalled from the transcript, nothing more.",
     "Codex and ZCode adapters are implemented and covered by unit tests against fixture transcripts; their probe paths were not exercised live on the capture machine (no CLI available)."
   ]

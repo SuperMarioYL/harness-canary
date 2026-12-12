@@ -97,7 +97,7 @@ harness-canary run; echo "exit=$?"
 
 录制脚本 [docs/demo.tape](docs/demo.tape) 会在隐藏的预置步骤里构建真实二进制、准备一份全新的示例仓库，然后依次执行 `run --dry-run`、`run` 和校验和对比——任何装有 [vhs](https://github.com/charmbracelet/vhs) 的机器都能用 `vhs docs/demo.tape` 复现同样的录制（输出 `assets/demo.gif`）。
 
-这次录制里没有绿/红单元格，而这正是工具的诚实之处：录制机的 `claude` CLI 所配置的网关拒绝了认证（401），探测进程失败；Codex/ZCode 只有桌面安装、无 CLI。于是 9 行全部判为 **NOT VERIFIED**——探测失败或存储不可读时，工具宁可不给判定，也绝不报假红或假绿。协议本身的召回机制在同一次会话中得到了验证：注入到 CLAUDE.md 的 marker 确实出现在了 Claude Code 的 transcript 里（见 demo-results.json 中的 `observed_protocol_evidence`）。
+这段录像采集于 v0.1.0，9 行全部判为 **NOT VERIFIED**，而这正是工具的诚实之处：录制机的 `claude` CLI 所配置的网关拒绝了认证（401），探测进程失败；Codex/ZCode 只有桌面安装、无 CLI。探测失败或存储不可读时，工具宁可不给判定，也绝不报假红或假绿。协议本身的召回机制在同一次会话中得到了验证：注入到 CLAUDE.md 的 marker 确实出现在了 Claude Code 的 transcript 里（见 demo-results.json 中的 `observed_protocol_evidence`）。2026-12-13 又用 0.3.0 重新采集了一次：捕获机上三个 harness 都只有桌面安装、没有 CLI，9 行同样全部是 **NOT VERIFIED**；该次运行、`--version` 输出和 v0.3.0 的中断残留恢复检查都记录在 [docs/demo-results.json](docs/demo-results.json)。
 
 判定表的三种颜色（表格式样示意，非本次录制输出；真实录制输出见上方与 [docs/demo-results.json](docs/demo-results.json)）：
 
