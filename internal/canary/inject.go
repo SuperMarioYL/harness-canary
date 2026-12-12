@@ -20,13 +20,19 @@
 //     SIGINT/SIGTERM/SIGHUP so a Ctrl-C or a closed terminal mid-run cannot
 //     leave canary blocks behind.
 //
-// Injection is idempotent: a file that already contains a canary block (e.g.
-// left over from a crashed run) is left unmodified and its existing marker is
-// reused, so a later probe still expects the right marker.
+// Injection is idempotent: a file that already contains a canary block is left
+// unmodified. When the block also has its deterministic backup, it is residue
+// from an interrupted run: the next run replays that backup instead of
+// reporting success and asks for a rerun. A block without a backup is reported
+// as not verified and must be removed manually — a run never treats an
+// unrestorable block as an ordinary present file.
 //
 // Symlinked instruction files are never written: a link is skipped (and
 // reported as not verified) so a run can neither modify a global config the
-// link resolves to nor replace the link with a regular file.
+// link resolves to nor replace the link with a regular file. A regular file
+// reached through a symlinked parent directory is refused when its resolved
+// path leaves the repository, so a repo-local-looking path cannot write to a
+// shared or user-level directory outside Root.
 package canary
 
 import (
@@ -78,10 +84,12 @@ func NewMarkerID() (string, error) {
 type Status string
 
 const (
-	StatusInject  Status = "inject"  // file exists, canary block would be appended
-	StatusPresent Status = "present" // file already contains a canary block
-	StatusMissing Status = "missing" // file does not exist
-	StatusSymlink Status = "symlink" // file is a symlink, left untouched
+	StatusInject      Status = "inject"       // file exists, canary block would be appended
+	StatusPresent     Status = "present"      // file already contains a canary block
+	StatusLeftover    Status = "leftover"     // block plus backup left by an interrupted run
+	StatusMissing     Status = "missing"      // file does not exist
+	StatusSymlink     Status = "symlink"      // file is a symlink, left untouched
+	StatusEscapesRepo Status = "escapes-repo" // resolved path leaves the repository
 )
 
 // Action is what a run actually did to one instruction file.
@@ -89,9 +97,11 @@ type Action string
 
 const (
 	ActionInjected       Action = "injected"
-	ActionSkippedPresent Action = "skipped: already present"
+	ActionSkippedPresent Action = "skipped: present without backup"
+	ActionLeftover       Action = "leftover: interrupted run"
 	ActionSkippedMissing Action = "skipped: missing"
 	ActionSkippedSymlink Action = "skipped: symlink"
+	ActionSkippedEscapes Action = "skipped: resolves outside repository"
 )
 
 // Entry is one instruction file in a run plan.
@@ -99,10 +109,12 @@ type Entry struct {
 	Path       string // absolute path
 	Rel        string // path relative to the repo root, for display
 	Status     Status
-	Marker     string // planned marker; for StatusPresent the existing one
+	Marker     string // planned marker; for StatusPresent/StatusLeftover the existing one
 	Rule       string // the canary instruction line; "" unless StatusInject
 	Block      string // exact block that would be appended; "" unless StatusInject
 	LinkTarget string // symlink target; only set for StatusSymlink
+	BackupPath string // deterministic backup to replay; only set for StatusLeftover
+	Note       string // resolved target outside the repo; only set for StatusEscapesRepo
 }
 
 // Plan is the detect/inject plan for a set of candidate instruction files.
@@ -110,6 +122,11 @@ type Plan struct {
 	Root      string // absolute repo root
 	BackupDir string // where originals are stored while blocks are injected
 	Entries   []Entry
+
+	// realRoot is Root with every symlink resolved. Containment is checked
+	// against it so a repo reached through a symlinked parent (e.g. /tmp vs
+	// /private/tmp on macOS) is not mistaken for an escape.
+	realRoot string
 }
 
 // Options tunes a run. The zero value is the default behavior.
@@ -121,14 +138,23 @@ type Options struct {
 
 // NewPlan detects the candidate instruction files (paths relative to root, or
 // absolute) and plans one canary block per existing file. Candidates that do
-// not exist are planned as StatusMissing; files that already carry a canary
-// block are planned as StatusPresent with the existing marker, so a second
-// run never duplicates blocks. Symlinks are planned as StatusSymlink and are
-// never touched: injecting through one would write to whatever it resolves to
-// (which can be user-level global config), and renaming over it would replace
-// the link with a regular file. The files are not modified — Execute does that.
+// not exist are planned as StatusMissing. A file that already carries a canary
+// block is planned as StatusLeftover when its deterministic backup exists —
+// residue from an interrupted run whose original Execute/Restore will put back
+// — and as StatusPresent otherwise, so a block that cannot be recovered is
+// reported as not verified instead of a clean success. Symlinks are planned as
+// StatusSymlink and are never touched: injecting through one would write to
+// whatever it resolves to (which can be user-level global config), and
+// renaming over it would replace the link with a regular file. An existing
+// candidate whose resolved path leaves the repository is planned as
+// StatusEscapesRepo and is never written either. The files are not modified —
+// Execute does that.
 func NewPlan(root string, candidates []string, opts Options) (*Plan, error) {
 	absRoot, err := filepath.Abs(root)
+	if err != nil {
+		return nil, fmt.Errorf("resolve repo root: %w", err)
+	}
+	realRoot, err := filepath.EvalSymlinks(absRoot)
 	if err != nil {
 		return nil, fmt.Errorf("resolve repo root: %w", err)
 	}
@@ -139,7 +165,7 @@ func NewPlan(root string, candidates []string, opts Options) (*Plan, error) {
 		backupDir = filepath.Join(absRoot, backupDir)
 	}
 
-	p := &Plan{Root: absRoot, BackupDir: backupDir}
+	p := &Plan{Root: absRoot, BackupDir: backupDir, realRoot: realRoot}
 	seen := make(map[string]bool, len(candidates))
 	for _, cand := range candidates {
 		path := cand
@@ -177,12 +203,34 @@ func NewPlan(root string, candidates []string, opts Options) (*Plan, error) {
 			return nil, fmt.Errorf("detect %s: is a directory, not an instruction file", path)
 		}
 
+		// The final component is not a link, but an intermediate path
+		// component may be. Refuse a candidate that resolves outside the
+		// repository so a repo-local-looking path never writes to a shared or
+		// user-level directory.
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil {
+			return nil, fmt.Errorf("resolve %s: %w", path, err)
+		}
+		if !withinDir(p.realRoot, resolved) {
+			p.Entries = append(p.Entries, Entry{Path: path, Rel: rel, Status: StatusEscapesRepo, Note: resolved})
+			continue
+		}
+
 		marker, found, err := existingMarker(path)
 		if err != nil {
 			return nil, fmt.Errorf("detect %s: %w", path, err)
 		}
 		if found {
-			p.Entries = append(p.Entries, Entry{Path: path, Rel: rel, Status: StatusPresent, Marker: marker})
+			e := Entry{Path: path, Rel: rel, Status: StatusPresent, Marker: marker}
+			backupPath := p.backupPath(rel)
+			if info, err := os.Stat(backupPath); err == nil && info.Mode().IsRegular() {
+				// A block plus its deterministic backup is residue from a run
+				// that was interrupted between inject and restore; replay the
+				// backup instead of reporting the file as present/success.
+				e.Status = StatusLeftover
+				e.BackupPath = backupPath
+			}
+			p.Entries = append(p.Entries, e)
 			continue
 		}
 
@@ -245,9 +293,21 @@ func (s *Session) Execute() error {
 		case StatusMissing:
 			s.addRecord(Record{Path: e.Path, Action: ActionSkippedMissing})
 		case StatusPresent:
-			s.addRecord(Record{Path: e.Path, MarkerID: e.Marker, Action: ActionSkippedPresent})
+			// The block has no backup to replay: the run cannot restore the
+			// original, so this is not a clean success. No marker, and a note
+			// that Evaluate turns into an explicit NOT VERIFIED row.
+			s.addRecord(Record{Path: e.Path, Action: ActionSkippedPresent, Note: presentResidueNote()})
+		case StatusLeftover:
+			if err := s.recordLeftover(e); err != nil {
+				if errors.Is(err, errSessionRestored) {
+					return nil
+				}
+				return err
+			}
 		case StatusSymlink:
 			s.addRecord(Record{Path: e.Path, Action: ActionSkippedSymlink, Note: symlinkNote(e.LinkTarget)})
+		case StatusEscapesRepo:
+			s.addRecord(Record{Path: e.Path, Action: ActionSkippedEscapes, Note: escapeNote(e.Note)})
 		case StatusInject:
 			if err := s.injectFile(e); err != nil {
 				if errors.Is(err, errSessionRestored) {
@@ -257,6 +317,30 @@ func (s *Session) Execute() error {
 			}
 		}
 	}
+	return nil
+}
+
+// recordLeftover registers the deterministic backup of a leftover block as a
+// restore obligation. Execute writes nothing for this entry; the normal
+// Restore puts the saved original back with its current permission bits, so an
+// interrupted run's residue is cleaned up instead of becoming permanent.
+func (s *Session) recordLeftover(e Entry) error {
+	info, err := os.Stat(e.Path)
+	if err != nil {
+		return fmt.Errorf("stat %s: %w", e.Path, err)
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if s.restored {
+		return errSessionRestored
+	}
+	s.records = append(s.records, Record{
+		Path:       e.Path,
+		Action:     ActionLeftover,
+		BackupPath: e.BackupPath,
+		Mode:       info.Mode().Perm(),
+		Note:       leftoverNote(),
+	})
 	return nil
 }
 
@@ -292,12 +376,16 @@ func (p *Plan) WriteText(w io.Writer) error {
 			for _, line := range strings.Split(strings.TrimSuffix(e.Block, "\n"), "\n") {
 				fmt.Fprintf(&b, "    | %s\n", line)
 			}
+		case StatusLeftover:
+			fmt.Fprintf(&b, "leftover %-*s  marker %s (block from an interrupted run; its saved original will be restored, rerun needed for a verdict)\n", width, e.Rel, e.Marker)
 		case StatusPresent:
-			fmt.Fprintf(&b, "present  %-*s  marker %s (canary block already in file, left unmodified)\n", width, e.Rel, e.Marker)
+			fmt.Fprintf(&b, "present  %-*s  marker %s (canary block has no recoverable backup; remove it manually, not verified)\n", width, e.Rel, e.Marker)
 		case StatusMissing:
 			fmt.Fprintf(&b, "missing  %-*s  (nothing to verify)\n", width, e.Rel)
 		case StatusSymlink:
 			fmt.Fprintf(&b, "symlink  %-*s  -> %s (left untouched, not verified)\n", width, e.Rel, linkTarget(e.LinkTarget))
+		case StatusEscapesRepo:
+			fmt.Fprintf(&b, "escapes  %-*s  -> %s (resolves outside the repository, left untouched, not verified)\n", width, e.Rel, e.Note)
 		}
 	}
 	_, err := io.WriteString(w, b.String())
@@ -307,17 +395,35 @@ func (p *Plan) WriteText(w io.Writer) error {
 // Record is the outcome of executing the plan for one instruction file.
 type Record struct {
 	Path       string      // absolute path of the instruction file
-	MarkerID   string      // marker a probe must expect; "" for missing files and symlinks
+	MarkerID   string      // marker a probe must expect; "" for leftover residue, missing files and skipped links
 	Action     Action      // what the run did to the file
-	BackupPath string      // backup holding the original bytes; "" unless injected
+	BackupPath string      // backup holding the original bytes; set for injected files and leftover residue
 	Mode       os.FileMode // file mode preserved across restore
-	Note       string      // why no marker exists (symlink); "" otherwise
+	Note       string      // why no marker exists (leftover, symlink, escape); "" otherwise
 }
 
 // symlinkNote explains, in the report, why a symlinked instruction file got no
 // verdict: the run deliberately never wrote through or over the link.
 func symlinkNote(target string) string {
 	return fmt.Sprintf("symlinked instruction file left untouched (-> %s); not verified", linkTarget(target))
+}
+
+// leftoverNote explains that a block plus backup came from an interrupted run
+// and that the current run is only restoring the original, not judging load.
+func leftoverNote() string {
+	return "canary block left by an interrupted run; its saved original will be restored, rerun for a verdict"
+}
+
+// presentResidueNote explains why a block with no backup cannot be treated as a
+// successful present file: the run has nothing to restore the original from.
+func presentResidueNote() string {
+	return "canary block has no recoverable backup; the original cannot be restored automatically, remove the block manually; not verified"
+}
+
+// escapeNote explains why a candidate reached through a symlinked directory got
+// no verdict: its resolved path leaves the repository.
+func escapeNote(resolved string) string {
+	return fmt.Sprintf("instruction file resolves outside the repository (-> %s); not verified", resolved)
 }
 
 // linkTarget renders a link target for display, tolerating an unreadable one.
@@ -436,6 +542,13 @@ func (s *Session) injectFile(e Entry) error {
 		return errSessionRestored
 	}
 
+	// Re-check containment under the lock: a parent directory that was a real
+	// directory at plan time could have been swapped for a link to the outside
+	// between NewPlan and this write.
+	if err := s.plan.checkContainment(e.Path); err != nil {
+		return err
+	}
+
 	orig, err := os.ReadFile(e.Path)
 	if err != nil {
 		return fmt.Errorf("read %s: %w", e.Path, err)
@@ -449,7 +562,7 @@ func (s *Session) injectFile(e Entry) error {
 	if err := os.MkdirAll(s.backupDir, 0o700); err != nil {
 		return fmt.Errorf("create backup dir %s: %w", s.backupDir, err)
 	}
-	backupPath := filepath.Join(s.backupDir, flattenRel(e.Rel)+".bak")
+	backupPath := s.plan.backupPath(e.Rel)
 	if err := os.WriteFile(backupPath, orig, 0o600); err != nil {
 		return fmt.Errorf("back up %s: %w", e.Path, err)
 	}
@@ -512,6 +625,33 @@ func existingMarker(path string) (string, bool, error) {
 // (".claude/CLAUDE.md" → ".claude__CLAUDE.md").
 func flattenRel(rel string) string {
 	return strings.ReplaceAll(filepath.ToSlash(rel), "/", "__")
+}
+
+// backupPath is the deterministic backup location for one instruction file.
+// NewPlan uses it to recognise residue from an interrupted run and injectFile
+// uses it to save the original, so both always agree.
+func (p *Plan) backupPath(rel string) string {
+	return filepath.Join(p.BackupDir, flattenRel(rel)+".bak")
+}
+
+// checkContainment resolves path and refuses it when the resolved location is
+// not the repository root or below it. It runs again immediately before an
+// inject so a symlinked parent swapped in after NewPlan is also refused.
+func (p *Plan) checkContainment(path string) error {
+	resolved, err := filepath.EvalSymlinks(path)
+	if err != nil {
+		return fmt.Errorf("resolve %s: %w", path, err)
+	}
+	if !withinDir(p.realRoot, resolved) {
+		return fmt.Errorf("refuse %s: resolves outside the repository (%s)", path, resolved)
+	}
+	return nil
+}
+
+// withinDir reports whether path is root itself or lies beneath it. Both must
+// already be symlink-resolved.
+func withinDir(root, path string) bool {
+	return path == root || strings.HasPrefix(path, root+string(filepath.Separator))
 }
 
 // writeFileAtomic writes data to path via a temp file in the same directory
