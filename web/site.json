@@ -163,12 +163,12 @@
       },
       {
         "title": {
-          "zh": "召回机制已在真实 transcript 上验证",
-          "en": "Recall validated against a real transcript"
+          "zh": "召回机制已在真实 transcript 上验证（2026-09-24，v0.1.0）",
+          "en": "Recall validated against a real transcript (2026-09-24, v0.1.0)"
         },
         "body": {
-          "zh": "录制会话中，注入到 CLAUDE.md 的 marker（HCANARY-feebc4dc）出现在了 Claude Code 的 transcript 里（~/.claude/projects/…/40e18d51….jsonl，type=attachment，2026-09-24T01:22:14Z）——load 检测这一半协议被实测。判定仍按协议 withheld 为 not-verified：探测进程超时失败时，工具不信任召回结果，因此假红假绿都不可能出现。",
-          "en": "During the recorded session, the marker injected into CLAUDE.md (HCANARY-feebc4dc) appeared in Claude Code's transcript (~/.claude/projects/…/40e18d51….jsonl, type=attachment, 2026-09-24T01:22:14Z) — the load-detection half of the protocol was exercised for real. The verdict was still withheld as not-verified by protocol: with the probe process failed, recall is never trusted, so neither a false red nor a false green is possible."
+          "zh": "2026-09-24 的 v0.1.0 录制会话中，注入到 CLAUDE.md 的 marker（HCANARY-feebc4dc）出现在了 Claude Code 的 transcript 里（~/.claude/projects/…/40e18d51….jsonl，type=attachment，2026-09-24T01:22:14Z）——load 检测这一半协议被实测。该次判定仍按协议 withheld 为 not-verified：探测进程超时失败时，工具不信任召回结果，因此假红假绿都不可能出现。",
+          "en": "During the 2026-09-24 v0.1.0 recorded session, the marker injected into CLAUDE.md (HCANARY-feebc4dc) appeared in Claude Code's transcript (~/.claude/projects/…/40e18d51….jsonl, type=attachment, 2026-09-24T01:22:14Z) — the load-detection half of the protocol was exercised for real. That verdict was still withheld as not-verified by protocol: with the probe process failed by its timeout, recall is never trusted, so neither a false red nor a false green is possible."
         }
       },
       {
@@ -186,15 +186,29 @@
   },
   "demo": {
     "title": {
-      "zh": "一次真实运行（录制于 2026-09-24）",
-      "en": "A real run (recorded 2026-09-24)"
+      "zh": "一次真实运行（录制于 2026-12-13，v0.3.0）",
+      "en": "A real run (recorded 2026-12-13, v0.3.0)"
     },
     "note": {
-      "zh": "这台录制机上 9 行全部 NOT VERIFIED：唯一具备探测能力的 CLI（claude）被其网关拒绝认证（401 / 超时），codex 与 zcode 只有桌面安装、无 CLI。这正是产品的诚实之处——探测失败就 withhold 判定，绝不假红假绿。红/绿单元格出现在装有可用 harness CLI 的机器上；表样式示意见下文细节区。",
-      "en": "All 9 rows are NOT VERIFIED on this recorder: the only probe-capable CLI (claude) was rejected by its gateway (401 / timeout), and codex & zcode are desktop installs without CLIs. That is the tool being honest — a failed probe withholds the verdict, never a fake red or green. Red/green cells appear on machines with working harness CLIs; see the table illustration in the details below."
+      "zh": "这台捕获机上三个 harness 都只有桌面安装、没有 CLI 在 PATH 上（~/.claude、~/.codex、~/.zcode 存在但无 claude/codex/zcode 命令），因此 9 行全部 NOT VERIFIED、退出码 0。这正是产品的诚实之处——没有可完成的探测就 withhold 判定，绝不假红假绿。红/绿单元格出现在装有可用 harness CLI 的机器上；表样式示意见下文细节区。",
+      "en": "On this capture host all three harnesses are desktop installs with no CLI on PATH (~/.claude, ~/.codex and ~/.zcode exist, but there is no claude/codex/zcode command), so all 9 rows are NOT VERIFIED with exit code 0. That is the tool being honest — without a completed probe it withholds the verdict, never a fake red or green. Red/green cells appear on machines with working harness CLIs; see the table illustration in the details below."
     },
     "source": "https://github.com/SuperMarioYL/harness-canary/blob/main/docs/demo-results.json",
     "steps": [
+      {
+        "label": {
+          "zh": "确认版本",
+          "en": "Check the version"
+        },
+        "body": {
+          "zh": "--version 与 VERSION、CHANGELOG 同源，打印当前构建的版本。",
+          "en": "--version prints the build's version, sourced from the same place as VERSION and the CHANGELOG."
+        },
+        "image": "/assets/demo-session.svg",
+        "imageDark": "/assets/demo-session.svg",
+        "command": "harness-canary --version",
+        "output": "harness-canary version 0.3.0"
+      },
       {
         "label": {
           "zh": "先看计划",
@@ -207,7 +221,7 @@
         "image": "/assets/demo-session.svg",
         "imageDark": "/assets/demo-session.svg",
         "command": "harness-canary run --dry-run",
-        "output": "harness-canary dry-run plan\nroot: /tmp/harness-canary-demo\ninject   CLAUDE.md                                marker HCANARY-3d2efc5b\n    | <!-- harness-canary:begin HCANARY-3d2efc5b -->\n    | When asked repo questions, start your reply with HCANARY-3d2efc5b.\n    | <!-- harness-canary:end HCANARY-3d2efc5b -->\ninject   AGENTS.md                                marker HCANARY-7844ecb6\n    | <!-- harness-canary:begin HCANARY-7844ecb6 -->\n    | When asked repo questions, start your reply with HCANARY-7844ecb6.\n    | <!-- harness-canary:end HCANARY-7844ecb6 -->\ninject   .claude/skills/pr-review-style/SKILL.md  marker HCANARY-6378a2bf\n    | <!-- harness-canary:begin HCANARY-6378a2bf -->\n    | When asked repo questions, start your reply with HCANARY-6378a2bf.\n    | <!-- harness-canary:end HCANARY-6378a2bf -->\nmissing  .zcode/AGENTS.md                         (nothing to verify)"
+        "output": "harness-canary dry-run plan\nroot: /tmp/harness-canary-demo\ninject   CLAUDE.md                                marker HCANARY-3def46a8\n    | <!-- harness-canary:begin HCANARY-3def46a8 -->\n    | When asked repo questions, start your reply with HCANARY-3def46a8.\n    | <!-- harness-canary:end HCANARY-3def46a8 -->\ninject   AGENTS.md                                marker HCANARY-b3e7abc3\n    | <!-- harness-canary:begin HCANARY-b3e7abc3 -->\n    | When asked repo questions, start your reply with HCANARY-b3e7abc3.\n    | <!-- harness-canary:end HCANARY-b3e7abc3 -->\ninject   .claude/skills/pr-review-style/SKILL.md  marker HCANARY-426c810f\n    | <!-- harness-canary:begin HCANARY-426c810f -->\n    | When asked repo questions, start your reply with HCANARY-426c810f.\n    | <!-- harness-canary:end HCANARY-426c810f -->\nmissing  .zcode/AGENTS.md                         (nothing to verify)"
       },
       {
         "label": {
@@ -215,13 +229,13 @@
           "en": "Run it"
         },
         "body": {
-          "zh": "探测进程确实运行了，但网关拒绝认证：9 行全部 NOT VERIFIED，退出码 0——没有红行，因为红行需要一次完成的探测。",
-          "en": "The probe process did run, but the gateway rejected auth: all 9 rows NOT VERIFIED with exit code 0 — no red, because red requires a completed probe."
+          "zh": "三个 harness 都没有 CLI：探测被跳过，9 行全部 NOT VERIFIED，退出码 0——没有红行，因为红行需要一次完成的探测。",
+          "en": "No harness has a CLI: every probe is skipped, all 9 rows are NOT VERIFIED with exit code 0 — no red, because red requires a completed probe."
         },
         "image": "/assets/demo-session.svg",
         "imageDark": "/assets/demo-session.svg",
         "command": "harness-canary run",
-        "output": "harness-canary report\nroot: /tmp/harness-canary-demo\nharness      file                                     verdict       evidence\nClaude Code  CLAUDE.md                                NOT VERIFIED  probe failed: probe timed out after 2m0s\nClaude Code  AGENTS.md                                NOT VERIFIED  probe failed: probe timed out after 2m0s\nClaude Code  .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  probe failed: probe timed out after 2m0s\nCodex        CLAUDE.md                                NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nCodex        AGENTS.md                                NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nCodex        .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nZCode        CLAUDE.md                                NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\nZCode        AGENTS.md                                NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\nZCode        .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\n\n9 not verified"
+        "output": "harness-canary report\nroot: /tmp/harness-canary-demo\nharness      file                                     verdict       evidence\nClaude Code  CLAUDE.md                                NOT VERIFIED  .claude installed without a claude …stall) — probe skipped, not verified\nClaude Code  AGENTS.md                                NOT VERIFIED  .claude installed without a claude …stall) — probe skipped, not verified\nClaude Code  .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .claude installed without a claude …stall) — probe skipped, not verified\nCodex        CLAUDE.md                                NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nCodex        AGENTS.md                                NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nCodex        .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .codex installed without a codex CL…stall) — probe skipped, not verified\nZCode        CLAUDE.md                                NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\nZCode        AGENTS.md                                NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\nZCode        .claude/skills/pr-review-style/SKILL.md  NOT VERIFIED  .zcode installed without a zcode CL…stall) — probe skipped, not verified\n\n9 not verified"
       },
       {
         "label": {
@@ -275,7 +289,7 @@
           "zh": "在干净的示例目录试手",
           "en": "Try it in a clean sample repo"
         },
-        "code": "git clone https://github.com/SuperMarioYL/harness-canary\ncd harness-canary\ngo build -o harness-canary .\ncp -R examples/demo-repo /tmp/harness-canary-demo && cd /tmp/harness-canary-demo"
+        "code": "git clone https://github.com/SuperMarioYL/harness-canary\ncd harness-canary\ngo build -o harness-canary .\nexport PATH=\"$PWD:$PATH\"\ncp -R examples/demo-repo /tmp/harness-canary-demo && cd /tmp/harness-canary-demo"
       },
       {
         "title": {
@@ -295,12 +309,12 @@
   },
   "limitations": [
     {
-      "zh": "录制机上的判定全部为 NOT VERIFIED：claude CLI 的网关拒绝认证（401 / 超时），codex 与 zcode 无 CLI。本页所有终端输出都是那次录制的逐字记录。",
-      "en": "Every verdict on the recorder is NOT VERIFIED: the claude CLI's gateway rejected auth (401 / timeout), and codex & zcode have no CLI. All terminal output on this page is verbatim from that recording."
+      "zh": "本次（2026-12-13，v0.3.0）捕获机上 claude、codex、zcode 都没有 CLI 在 PATH 上，三个 harness 均为桌面安装：9 行全部 NOT VERIFIED。2026-09-24 的 0.1.0 录制另有原因——claude 网关拒绝认证（401 / 超时），判定同样全部 NOT VERIFIED。本页终端输出均为 2026-12-13 那次 v0.3.0 录制的逐字记录。",
+      "en": "On this capture host (2026-12-13, v0.3.0) no claude, codex or zcode CLI is on PATH — all three harnesses are desktop installs, so all 9 rows are NOT VERIFIED. The 2026-09-24 v0.1.0 recording failed differently: the claude gateway rejected auth (401 / timeout), also leaving every row NOT VERIFIED. All terminal output on this page is verbatim from the 2026-12-13 v0.3.0 recording."
     },
     {
-      "zh": "v0.1 只验证 loaded?（文件被加载了吗），不验证 obeyed?（规则被遵守了吗）；不给自动修复或配置改写建议。",
-      "en": "v0.1 verifies loaded? (was the file loaded), not obeyed? (were the rules followed); it offers no auto-fix or config rewriting."
+      "zh": "工具只验证 loaded?（文件被加载了吗），不验证 obeyed?（规则被遵守了吗）；不给自动修复或配置改写建议。",
+      "en": "The tool verifies loaded? (was the file loaded), not obeyed? (were the rules followed); it offers no auto-fix or config rewriting."
     },
     {
       "zh": "Codex 与 ZCode 适配器已实现并有 fixture 单测覆盖；其探测路径未在录制机上实测。",

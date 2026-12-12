@@ -74,6 +74,7 @@ The repository ships its own example input (`examples/demo-repo`: AGENTS.md, CLA
 git clone https://github.com/SuperMarioYL/harness-canary
 cd harness-canary
 go build -o harness-canary .
+export PATH="$PWD:$PATH"   # keep the freshly built binary resolvable after the cd below
 
 # a scratch copy of the example (don't experiment in a real repo first)
 cp -R examples/demo-repo /tmp/harness-canary-demo && cd /tmp/harness-canary-demo

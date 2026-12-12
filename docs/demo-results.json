@@ -21,7 +21,7 @@
     "codex": "~/.codex directory present, no codex CLI on PATH (desktop install) -> Detect reports cli-absent, probe skipped.",
     "zcode": "ZCode desktop app installed (~/.zcode present), no zcode CLI on PATH -> Detect reports cli-absent, probe skipped."
   },
-  "commands": [
+  "steps": [
     {
       "command": "harness-canary --version",
       "exit_code": 0,
@@ -44,8 +44,9 @@
       "output": "{\n  \"root\": \"/tmp/harness-canary-demo\",\n  \"rows\": [\n    {\n      \"harness\": \"ZCode\",\n      \"file\": \"AGENTS.md\",\n      \"status\": \"not-verified\",\n      \"note\": \".zcode installed without a zcode CLI on PATH (desktop install) — probe skipped, not verified\"\n    }\n  ]\n}"
     },
     {
-      "command": "shasum AGENTS.md CLAUDE.md .claude/skills/pr-review-style/SKILL.md  (before and after the run)",
+      "command": "shasum AGENTS.md CLAUDE.md .claude/skills/pr-review-style/SKILL.md",
       "exit_code": 0,
+      "note": "Run before and after the run; the three checksums are identical.",
       "output": "9a6938a1a7235e9849e40ec6c15208369f044cc5  AGENTS.md\n3d34cffd8e1f816284f92b00143512cfa657c320  CLAUDE.md\ndeb6c4295d85384b135d428fc7ac3965e8f3f3f4  .claude/skills/pr-review-style/SKILL.md\n--- identical before and after the run ---"
     }
   ],

@@ -74,6 +74,7 @@ go install github.com/SuperMarioYL/harness-canary@latest
 git clone https://github.com/SuperMarioYL/harness-canary
 cd harness-canary
 go build -o harness-canary .
+export PATH="$PWD:$PATH"   # 让下面 cd 之后仍能直接调用刚构建的二进制
 
 # 干净的示例目录（避免在你的真实仓库里先试手）
 cp -R examples/demo-repo /tmp/harness-canary-demo && cd /tmp/harness-canary-demo
